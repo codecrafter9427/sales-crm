@@ -1,0 +1,22 @@
+# Local PostgreSQL only — no paid services.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: salescrm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: salescrm
+      POSTGRES_PASSWORD: salescrm_dev_password
+      POSTGRES_DB: salescrm
+    ports:
+      - "5433:5432"
+    volumes:
+      - salescrm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U salescrm -d salescrm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  salescrm_pgdata:
