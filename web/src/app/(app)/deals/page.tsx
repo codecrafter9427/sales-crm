@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { StateMessage } from "@/components/StateMessage";
 import {
   Deal,
   Pipeline,
@@ -16,25 +17,36 @@ export default function DealsPage() {
   const [amount, setAmount] = useState("1000");
   const [pipelineId, setPipelineId] = useState("");
   const [stageId, setStageId] = useState("");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    const [d, p] = await Promise.all([listDeals({ page_size: 50 }), listPipelines()]);
-    setDeals(d.items);
-    setPipelines(p.items);
-    if (!pipelineId && p.items[0]) {
-      setPipelineId(p.items[0].id);
-      const firstOpen = [...p.items[0].stages]
-        .sort((a, b) => a.position - b.position)
-        .find((s) => !s.is_won && !s.is_lost);
-      if (firstOpen) setStageId(firstOpen.id);
+    setLoading(true);
+    setError(null);
+    try {
+      const [d, p] = await Promise.all([
+        listDeals({ page_size: 50 }),
+        listPipelines(),
+      ]);
+      setDeals(d.items);
+      setPipelines(p.items);
+      if (!pipelineId && p.items[0]) {
+        setPipelineId(p.items[0].id);
+        const firstOpen = [...p.items[0].stages]
+          .sort((a, b) => a.position - b.position)
+          .find((s) => !s.is_won && !s.is_lost);
+        if (firstOpen) setStageId(firstOpen.id);
+      }
+    } finally {
+      setLoading(false);
     }
   }, [pipelineId]);
 
   useEffect(() => {
-    reload().catch((err) =>
-      setError(err instanceof Error ? err.message : "Failed to load deals"),
-    );
+    reload().catch((err) => {
+      setError(err instanceof Error ? err.message : "Failed to load deals");
+      setLoading(false);
+    });
   }, [reload]);
 
   const activePipeline = pipelines.find((p) => p.id === pipelineId);
@@ -71,7 +83,7 @@ export default function DealsPage() {
         Create deals into the default pipeline. Use Pipeline for Kanban stage
         moves and Won/Lost confirmation.
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
 
       <form className="inline-form" onSubmit={onCreate}>
         <h2>New deal</h2>
@@ -137,28 +149,34 @@ export default function DealsPage() {
       </form>
 
       <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Amount</th>
-              <th>Stage</th>
-              <th>Probability</th>
-            </tr>
-          </thead>
-          <tbody>
-            {deals.map((deal) => (
-              <tr key={deal.id}>
-                <td>{deal.name}</td>
-                <td>
-                  {deal.currency} {Number(deal.amount).toLocaleString()}
-                </td>
-                <td>{stageName[deal.stage_id] ?? deal.stage_id.slice(0, 8)}</td>
-                <td>{deal.probability}%</td>
+        <StateMessage
+          loading={loading}
+          empty={!loading && deals.length === 0}
+          emptyText="No deals yet — create one above."
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Amount</th>
+                <th>Stage</th>
+                <th>Probability</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {deals.map((deal) => (
+                <tr key={deal.id}>
+                  <td>{deal.name}</td>
+                  <td>
+                    {deal.currency} {Number(deal.amount).toLocaleString()}
+                  </td>
+                  <td>{stageName[deal.stage_id] ?? deal.stage_id.slice(0, 8)}</td>
+                  <td>{deal.probability}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </StateMessage>
       </div>
     </section>
   );

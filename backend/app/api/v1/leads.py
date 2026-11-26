@@ -1,8 +1,9 @@
-"""Leads — org-scoped CRUD with list filters."""
+"""Leads — org-scoped CRUD with list filters and CSV import/export."""
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -15,12 +16,14 @@ from app.core.db import get_db
 from app.core.deps import AuthContext, assert_same_org, get_current_user
 from app.core.errors import ApiError
 from app.models import Lead, LeadSource, LeadStatus, UserRole
+from app.schemas.duplicates import CsvImportResult
 from app.schemas.leads import (
     LeadCreateRequest,
     LeadListResponse,
     LeadOut,
     LeadUpdateRequest,
 )
+from app.services.csv_io import LEAD_EXPORT_FIELDS, parse_csv, rows_to_csv
 
 router = APIRouter()
 
@@ -72,6 +75,100 @@ def list_leads(
         page_size=page_size,
         total=total,
         organization_id=auth.organization_id,
+    )
+
+
+@router.get("/export")
+def export_leads_csv(
+    include_archived: bool = Query(False),
+    auth: AuthContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    filters = [Lead.organization_id == auth.organization_id]
+    if not include_archived:
+        filters.append(Lead.archived.is_(False))
+    if auth.role == UserRole.SALES_REP.value:
+        filters.append(Lead.owner_user_id == auth.user_id)
+
+    rows = db.scalars(
+        select(Lead).where(*filters).order_by(Lead.updated_at.desc())
+    ).all()
+    payload = rows_to_csv(
+        LEAD_EXPORT_FIELDS,
+        [
+            {
+                "id": str(lead.id),
+                "title": lead.title,
+                "status": lead.status,
+                "notes": lead.notes,
+                "company_id": str(lead.company_id) if lead.company_id else "",
+                "contact_id": str(lead.contact_id) if lead.contact_id else "",
+                "source_id": str(lead.source_id) if lead.source_id else "",
+                "owner_user_id": str(lead.owner_user_id) if lead.owner_user_id else "",
+                "archived": str(lead.archived).lower(),
+            }
+            for lead in rows
+        ],
+    )
+    return Response(
+        content=payload,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="leads.csv"'},
+    )
+
+
+@router.post("/import", response_model=CsvImportResult)
+async def import_leads_csv(
+    file: UploadFile = File(...),
+    auth: AuthContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CsvImportResult:
+    raw = await file.read()
+    if not raw:
+        raise ApiError(status_code=400, code="empty_file", message="CSV file is empty")
+    try:
+        parsed = parse_csv(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status_code=400,
+            code="invalid_csv",
+            message=f"Could not parse CSV: {exc}",
+        ) from exc
+
+    created = 0
+    skipped = 0
+    errors: list[str] = []
+    created_ids: list[UUID] = []
+
+    for idx, row in enumerate(parsed, start=2):
+        title = row.get("title", "").strip()
+        if not title:
+            skipped += 1
+            errors.append(f"Row {idx}: title is required")
+            continue
+        status = (row.get("status") or LeadStatus.NEW.value).strip().lower()
+        if status not in VALID_STATUSES:
+            skipped += 1
+            errors.append(f"Row {idx}: invalid status '{status}'")
+            continue
+        lead = Lead(
+            organization_id=auth.organization_id,
+            title=title[:200],
+            status=status,
+            notes=(row.get("notes") or None) or None,
+            owner_user_id=auth.user_id,
+        )
+        db.add(lead)
+        db.flush()
+        created_ids.append(lead.id)
+        created += 1
+
+    db.commit()
+    return CsvImportResult(
+        created=created,
+        skipped=skipped,
+        errors=errors[:50],
+        created_ids=created_ids,
     )
 
 

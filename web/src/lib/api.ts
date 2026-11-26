@@ -398,4 +398,144 @@ export function getNextActions(options?: { stale_days?: number; limit?: number }
   });
 }
 
+export type DuplicateGroup = {
+  match_on: "email" | "phone" | string;
+  match_value: string;
+  contacts: Contact[];
+};
+
+export type DuplicateListResponse = {
+  groups: DuplicateGroup[];
+  organization_id: string;
+};
+
+export type ContactMergeResponse = {
+  primary: Contact;
+  secondary: Contact;
+  reassigned: Record<string, number>;
+  message: string;
+};
+
+export type CsvImportResult = {
+  created: number;
+  skipped: number;
+  errors: string[];
+  created_ids: string[];
+};
+
+export type StageConversionRow = {
+  stage_id: string;
+  stage_name: string;
+  position: number;
+  is_won: boolean;
+  is_lost: boolean;
+  deal_count: number;
+  total_amount: string;
+  share_of_pipeline: number;
+};
+
+export type PipelineByOwnerRow = {
+  owner_user_id: string | null;
+  owner_email: string | null;
+  owner_name: string | null;
+  open_deal_count: number;
+  open_amount: string;
+  won_deal_count: number;
+  won_amount: string;
+  lost_deal_count: number;
+  lost_amount: string;
+};
+
+export type SalesReports = {
+  organization_id: string;
+  pipeline_id: string | null;
+  pipeline_name: string | null;
+  stage_conversion: StageConversionRow[];
+  pipeline_by_owner: PipelineByOwnerRow[];
+  open_pipeline_value: string;
+  won_total: string;
+  lost_total: string;
+};
+
+export function listContactDuplicates() {
+  return apiFetch<DuplicateListResponse>("/api/v1/contacts/duplicates");
+}
+
+export function mergeContacts(payload: {
+  primary_id: string;
+  secondary_id: string;
+  fill_empty_from_secondary?: boolean;
+}) {
+  return apiFetch<ContactMergeResponse>("/api/v1/contacts/merge", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function exportContactsCsv(): Promise<Blob> {
+  return downloadCsv("/api/v1/contacts/export");
+}
+
+export async function exportLeadsCsv(): Promise<Blob> {
+  return downloadCsv("/api/v1/leads/export");
+}
+
+export async function importContactsCsv(file: File): Promise<CsvImportResult> {
+  return uploadCsv("/api/v1/contacts/import", file);
+}
+
+export async function importLeadsCsv(file: File): Promise<CsvImportResult> {
+  return uploadCsv("/api/v1/leads/import", file);
+}
+
+export function getSalesReports(pipelineId?: string) {
+  const q = new URLSearchParams();
+  if (pipelineId) q.set("pipeline_id", pipelineId);
+  const suffix = q.toString() ? `?${q}` : "";
+  return apiFetch<SalesReports>(`/api/v1/reports/sales${suffix}`);
+}
+
+async function downloadCsv(path: string): Promise<Blob> {
+  const token = getDemoToken();
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error?.message ?? `Export failed (${res.status})`);
+  }
+  return res.blob();
+}
+
+async function uploadCsv(path: string, file: File): Promise<CsvImportResult> {
+  const token = getDemoToken();
+  const form = new FormData();
+  form.append("file", file);
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers,
+    body: form,
+    cache: "no-store",
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(body?.error?.message ?? `Import failed (${res.status})`);
+  }
+  return body as CsvImportResult;
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export { API_BASE };

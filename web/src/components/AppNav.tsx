@@ -9,10 +9,12 @@ const links = [
   { href: "/", label: "Dashboard", soon: false },
   { href: "/inbox", label: "Inbox", soon: false },
   { href: "/contacts", label: "Contacts", soon: false },
+  { href: "/duplicates", label: "Duplicates", soon: false },
   { href: "/leads", label: "Leads", soon: false },
   { href: "/deals", label: "Deals", soon: false },
   { href: "/pipeline", label: "Pipeline", soon: false },
   { href: "/tasks", label: "Tasks", soon: false },
+  { href: "/reports", label: "Reports", soon: false },
 ];
 
 export function AppNav() {
@@ -35,7 +37,7 @@ export function AppNav() {
         <span className="brand-mark">SC</span>
         <div>
           <strong>Sales CRM</strong>
-          <small>Milestone 3</small>
+          <small>Milestone 4</small>
         </div>
       </div>
       <nav>

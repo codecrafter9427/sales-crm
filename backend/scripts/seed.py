@@ -295,6 +295,33 @@ def seed() -> None:
         db.add_all(contacts)
         db.flush()
 
+        # Intentional duplicates for M4 review/merge demos (never auto-deleted)
+        dup_email = Contact(
+            organization_id=primary.id,
+            company_id=companies[0].id,
+            owner_user_id=admin.id,
+            first_name="Ava",
+            last_name="Hart Duplicate",
+            email=contacts[0].email,  # same email as Ava Hart
+            phone="+1-555-0298",
+            title="Buyer (duplicate email)",
+            notes="Seed duplicate by email — review/merge in M4 demo.",
+        )
+        dup_phone = Contact(
+            organization_id=primary.id,
+            company_id=companies[1].id,
+            owner_user_id=admin.id,
+            first_name="Noah",
+            last_name="Brooks Alt",
+            email="noah.brooks.alt@example.com",
+            phone=contacts[1].phone,  # same phone as Noah Brooks
+            title="Ops Lead (duplicate phone)",
+            notes="Seed duplicate by phone — review/merge in M4 demo.",
+        )
+        db.add_all([dup_email, dup_phone])
+        db.flush()
+        contacts.extend([dup_email, dup_phone])
+
         leads: list[Lead] = []
         for i in range(15):
             lead = Lead(

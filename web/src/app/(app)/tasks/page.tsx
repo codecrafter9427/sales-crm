@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { StateMessage } from "@/components/StateMessage";
 import { Task, createTask, listTasks, updateTask } from "@/lib/api";
 
 export default function TasksPage() {
@@ -9,20 +10,28 @@ export default function TasksPage() {
   const [priority, setPriority] = useState("medium");
   const [description, setDescription] = useState("");
   const [statusFilter, setStatusFilter] = useState("open");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    const res = await listTasks({
-      status: statusFilter || undefined,
-      page_size: 50,
-    });
-    setTasks(res.items);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await listTasks({
+        status: statusFilter || undefined,
+        page_size: 50,
+      });
+      setTasks(res.items);
+    } finally {
+      setLoading(false);
+    }
   }, [statusFilter]);
 
   useEffect(() => {
-    reload().catch((err) =>
-      setError(err instanceof Error ? err.message : "Failed to load tasks"),
-    );
+    reload().catch((err) => {
+      setError(err instanceof Error ? err.message : "Failed to load tasks");
+      setLoading(false);
+    });
   }, [reload]);
 
   async function onCreate(e: FormEvent) {
@@ -57,10 +66,10 @@ export default function TasksPage() {
       <p className="eyebrow">Follow-ups</p>
       <h1>Tasks</h1>
       <p className="muted">
-        Create follow-up tasks and mark them complete. Next-best-action Inbox
-        arrives in Milestone 3.
+        Create follow-up tasks and mark them complete. Overdue items also surface
+        in the Next-best-action Inbox.
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
 
       <form className="inline-form" onSubmit={onCreate}>
         <h2>New task</h2>
@@ -108,44 +117,50 @@ export default function TasksPage() {
       </div>
 
       <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Priority</th>
-              <th>Status</th>
-              <th>Due</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((task) => (
-              <tr key={task.id}>
-                <td>{task.title}</td>
-                <td>
-                  <span className="badge">{task.priority}</span>
-                </td>
-                <td>{task.status}</td>
-                <td>
-                  {task.due_at
-                    ? new Date(task.due_at).toLocaleString()
-                    : "—"}
-                </td>
-                <td>
-                  {task.status === "open" ? (
-                    <button
-                      type="button"
-                      className="ghost"
-                      onClick={() => markDone(task)}
-                    >
-                      Complete
-                    </button>
-                  ) : null}
-                </td>
+        <StateMessage
+          loading={loading}
+          empty={!loading && tasks.length === 0}
+          emptyText="No tasks for this filter."
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Due</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {tasks.map((task) => (
+                <tr key={task.id}>
+                  <td>{task.title}</td>
+                  <td>
+                    <span className="badge">{task.priority}</span>
+                  </td>
+                  <td>{task.status}</td>
+                  <td>
+                    {task.due_at
+                      ? new Date(task.due_at).toLocaleString()
+                      : "—"}
+                  </td>
+                  <td>
+                    {task.status === "open" ? (
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() => markDone(task)}
+                      >
+                        Complete
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </StateMessage>
       </div>
     </section>
   );

@@ -2,13 +2,14 @@
 
 Lightweight CRM for small service businesses and B2B teams to manage contacts, companies, leads, deals, and follow-ups.
 
-**Milestone 3 complete:** AI lead brief, follow-up drafts (never auto-sent), and the **Next-best-action Inbox** differentiator on web + API, with `DemoAIProvider` (default) and optional local Ollama. Flutter device run remains Milestone 4.
+**Milestone 4 complete:** UX polish (loading/error/empty), duplicate detection + review/merge (never auto-delete), CSV import/export, sales reports (stage conversion / pipeline by owner), expanded tests, DEMO checklist, and Flutter screens live against the API (Flutter SDK required only for device runs).
 
 ## Purpose
 
 - Capture and organize leads and deals across a configurable pipeline
 - Track activities and tasks with ownership and due dates
 - Surface a **Next-best-action Inbox** that prioritizes overdue tasks, stale deals, and leads without a next step
+- Detect duplicate contacts by email/phone and merge with human review
 - Demo locally with free tooling only (no paid APIs required)
 
 ## Stack
@@ -18,7 +19,7 @@ Lightweight CRM for small service businesses and B2B teams to manage contacts, c
 | Web | Next.js + TypeScript |
 | Backend | FastAPI + Pydantic + SQLAlchemy + Alembic |
 | Database | PostgreSQL (UUID primary keys) |
-| Mobile | Flutter (optional until M4) |
+| Mobile | Flutter (API-backed shell; SDK required for device run) |
 | AI | `AIProvider` + deterministic `DemoAIProvider`; optional Ollama adapter |
 | Auth | Demo JWT against seeded users; org claim enforced server-side |
 
@@ -28,11 +29,12 @@ Lightweight CRM for small service businesses and B2B teams to manage contacts, c
 products/sales-crm/
   README.md
   MVP_SPEC.md
+  DEMO.md
   .env.example
   docker-compose.yml
   backend/          # FastAPI API
   web/              # Next.js app
-  mobile/           # Flutter shell
+  mobile/           # Flutter app (API client screens)
 ```
 
 ## Prerequisites
@@ -40,7 +42,7 @@ products/sales-crm/
 - Docker Desktop (for PostgreSQL)
 - Python 3.11+
 - Node.js 20+ (web)
-- Flutter SDK (mobile — can wait)
+- Flutter SDK (mobile device/emulator only — **not required** for web/API demos)
 - Optional: [Ollama](https://ollama.com) for local open-model inference
 
 ## Setup
@@ -93,15 +95,17 @@ npm run dev
 
 Open `http://localhost:3002`. Sign in with demo credentials.
 
-### 5. Mobile
+### 5. Mobile (optional)
 
-Optional. Flutter shell can wait until Milestone 4.
+Requires Flutter SDK. See [mobile/README.md](./mobile/README.md).
 
 ```bash
 cd mobile
 flutter pub get
-flutter run
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8002
 ```
+
+If Flutter is not installed, skip — web + API demos are sufficient for M4 acceptance.
 
 ## AI setup (works without Ollama)
 
@@ -118,6 +122,18 @@ flutter run
    - `POST /api/v1/ai/follow-up-draft` — tailored draft message
    - `POST /api/v1/ai/next-actions` — rules-first Next-best-action Inbox with explainable reasons
 
+## Milestone 4 API additions
+
+| Endpoint | Behavior |
+|----------|----------|
+| `GET /api/v1/contacts/duplicates` | Groups matching normalized email or phone |
+| `POST /api/v1/contacts/merge` | Reassign related records; archive secondary; **never hard-delete** |
+| `GET /api/v1/contacts/export` | CSV download |
+| `POST /api/v1/contacts/import` | CSV upload (`first_name,last_name,...`) |
+| `GET /api/v1/leads/export` | CSV download |
+| `POST /api/v1/leads/import` | CSV upload (`title,status,notes`) |
+| `GET /api/v1/reports/sales` | Stage conversion + pipeline by owner |
+
 ## Demo credentials
 
 All passwords: `demo`
@@ -129,26 +145,42 @@ All passwords: `demo`
 | `rep@salescrm.local` | Sales Rep | Same org — sees assigned records |
 | `other@salescrm.local` | Admin | Isolation tenant only — for tenant tests |
 
-Seed includes (primary org): 25 contacts, 10 companies, 15 leads, 12 deals across 6 stages, 18 activities + 12 tasks (30 combined), including overdue tasks and backdated open deals for Inbox demos. Fictional data only.
+Seed includes (primary org): 25+ contacts (with intentional email/phone duplicates), 10 companies, 15 leads, 12 deals across 6 stages, 18 activities + 12 tasks, overdue tasks and backdated open deals for Inbox demos. Fictional data only.
 
-## Milestone 3 demo steps (web)
+## Demo steps
 
-1. Start Docker Postgres, migrate, seed, and run API on `:8002` (commands above).
-2. Run web on `:3002` and sign in as `demo@salescrm.local` / `demo`.
-3. **Inbox:** open **Inbox** → confirm prioritized items with a **Why** reason → click **Create task** on an item → confirm the task appears under Tasks.
-4. **Lead brief:** open **Leads** → select a lead → **Lead brief** → confirm summary/key points reference authorized notes/activity.
-5. **Follow-up draft:** on the same lead → set an objective → **Draft message** → edit subject/body → **Copy draft**. Nothing is emailed.
-6. Optional API check: `http://localhost:8002/docs` — try `/ai/next-actions` and `/ai/follow-up-draft` with a Bearer token.
+Follow the scripted checklist in [DEMO.md](./DEMO.md). Short path:
 
-## Tests
+1. Start Docker Postgres, migrate, seed, API `:8002`, web `:3002`.
+2. Sign in as `demo@salescrm.local` / `demo`.
+3. **Duplicates** → review seeded match → confirm merge (secondary archived).
+4. **Contacts / Leads** → export CSV; import a one-row CSV.
+5. **Reports** → stage conversion + by-owner tables.
+6. **Pipeline** → confirm Won/Lost modal before totals change.
+7. **Inbox** → create task from a prioritized item.
+8. Optional: Flutter create lead → appears on web.
+
+## Tests & quality gates
 
 ```bash
 cd backend
 # DB must be up, migrated, and seeded
 pytest -q
+
+cd ../web
+npm run typecheck
+npm run lint
 ```
 
-Coverage: `/health`, demo auth, org-scoped CRUD, pipeline stage/Won-Lost, chronological activities, **DemoAIProvider**, **inbox prioritization reasons**, **AI endpoint auth/tenant isolation**, create-task-from-inbox.
+Coverage: health/auth/tenant, M2 CRM CRUD + Won/Lost, M3 AI/Inbox, **M4 duplicates/merge/CSV/reports**.
+
+## Architecture notes
+
+- Every business record is `organization_id`-scoped; JWT `org_id` enforced server-side
+- Sales Rep lists filter by owner/assignee where applicable
+- Archive preferred over hard-delete for contacts/leads/deals
+- Error shape: `{error:{code,message,details}}`
+- Monetary values use decimal types; timestamps UTC
 
 ## Milestones
 
@@ -157,16 +189,15 @@ Coverage: `/health`, demo auth, org-scoped CRUD, pipeline stage/Won-Lost, chrono
 | **M1** | Env, Docker Postgres, models, Alembic, demo JWT + ≥2 roles, org scoping, seed, `/health`, auth/tenant smoke tests, README | **Done** |
 | **M2** | Contacts/companies/leads/deals/tasks CRUD, pipeline Kanban + Won/Lost confirm, activity timeline, web primary workflow, API tests | **Done** |
 | **M3** | AIProvider + DemoAIProvider + optional Ollama, lead brief, follow-up draft, Next-best-action Inbox + web UI + tests | **Done** |
-| **M4** | Flutter OCR path, offline drafts, reports/CSV polish, E2E demo recording, lint/type gates | Backlog |
+| **M4** | UX polish, duplicates/merge, CSV, sales reports, Flutter API screens, DEMO.md, lint/type gates | **Done** |
 
 ## Known limitations / gaps
 
 - Prototype JWT demo auth only — not production security
-- Duplicate detection review/merge UI polish deferred
-- CSV import/export and saved views not implemented
-- Sales reports endpoints remain Coming Soon
+- Saved views not implemented
+- Source conversion / won-lost reason charts are not separate report tabs (stage + by-owner cover the M4 “if feasible” reports)
+- Flutter OCR, offline drafts, and in-app reminders remain Coming Soon
 - Ollama path is best-effort generate + schema check; complex prompts/validation still light
 - Stale-deal assistant narrative is embedded in Inbox reasons (no separate `/ai/stale-deal` route)
-- Mobile has no offline sync, OCR, or push reminders (M4)
 
 See [MVP_SPEC.md](./MVP_SPEC.md) for roles, entities, API groups, acceptance criteria, and backlog.

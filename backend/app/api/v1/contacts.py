@@ -1,8 +1,12 @@
-"""Contacts — org-scoped CRUD."""
+"""Contacts — org-scoped CRUD, duplicates, CSV import/export."""
 
+from __future__ import annotations
+
+import json
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -10,13 +14,35 @@ from app.api.v1.org_helpers import ensure_optional_company, ensure_optional_user
 from app.core.db import get_db
 from app.core.deps import AuthContext, assert_same_org, get_current_user
 from app.core.errors import ApiError
-from app.models import Contact, UserRole
+from app.models import (
+    Activity,
+    AuditEvent,
+    Contact,
+    Deal,
+    Lead,
+    Task,
+    UserRole,
+)
 from app.schemas.contacts import (
     ContactCreateRequest,
     ContactListItem,
     ContactListResponse,
     ContactUpdateRequest,
 )
+from app.schemas.duplicates import (
+    ContactMergeRequest,
+    ContactMergeResponse,
+    CsvImportResult,
+    DuplicateListResponse,
+    DuplicateMatch,
+)
+from app.services.csv_io import (
+    CONTACT_EXPORT_FIELDS,
+    CONTACT_IMPORT_FIELDS,
+    parse_csv,
+    rows_to_csv,
+)
+from app.services.duplicates import find_duplicate_groups
 
 router = APIRouter()
 
@@ -64,6 +90,236 @@ def list_contacts(
         page_size=page_size,
         total=total,
         organization_id=auth.organization_id,
+    )
+
+
+@router.get("/duplicates", response_model=DuplicateListResponse)
+def list_duplicate_contacts(
+    auth: AuthContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DuplicateListResponse:
+    owner_filter = (
+        auth.user_id if auth.role == UserRole.SALES_REP.value else None
+    )
+    groups = find_duplicate_groups(
+        db,
+        auth.organization_id,
+        owner_user_id=owner_filter,
+    )
+    return DuplicateListResponse(
+        groups=[
+            DuplicateMatch(
+                match_on=match_on,
+                match_value=match_value,
+                contacts=[ContactListItem.model_validate(c) for c in members],
+            )
+            for match_on, match_value, members in groups
+        ],
+        organization_id=auth.organization_id,
+    )
+
+
+@router.post("/merge", response_model=ContactMergeResponse)
+def merge_contacts(
+    body: ContactMergeRequest,
+    auth: AuthContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ContactMergeResponse:
+    if body.primary_id == body.secondary_id:
+        raise ApiError(
+            status_code=400,
+            code="invalid_merge",
+            message="Primary and secondary contacts must differ",
+        )
+
+    primary = db.get(Contact, body.primary_id)
+    secondary = db.get(Contact, body.secondary_id)
+    if primary is None or secondary is None:
+        raise ApiError(status_code=404, code="not_found", message="Contact not found")
+    assert_same_org(primary.organization_id, auth)
+    assert_same_org(secondary.organization_id, auth)
+
+    if auth.role == UserRole.SALES_REP.value:
+        if primary.owner_user_id != auth.user_id or secondary.owner_user_id != auth.user_id:
+            raise ApiError(
+                status_code=403,
+                code="forbidden",
+                message="Sales Rep can only merge owned contacts",
+            )
+
+    reassigned = {"leads": 0, "deals": 0, "activities": 0, "tasks": 0}
+
+    for lead in db.scalars(
+        select(Lead).where(Lead.contact_id == secondary.id)
+    ).all():
+        lead.contact_id = primary.id
+        reassigned["leads"] += 1
+
+    for deal in db.scalars(
+        select(Deal).where(Deal.contact_id == secondary.id)
+    ).all():
+        deal.contact_id = primary.id
+        reassigned["deals"] += 1
+
+    for activity in db.scalars(
+        select(Activity).where(Activity.contact_id == secondary.id)
+    ).all():
+        activity.contact_id = primary.id
+        reassigned["activities"] += 1
+
+    for task in db.scalars(
+        select(Task).where(Task.contact_id == secondary.id)
+    ).all():
+        task.contact_id = primary.id
+        reassigned["tasks"] += 1
+
+    if body.fill_empty_from_secondary:
+        for field in ("email", "phone", "title", "notes", "company_id"):
+            if getattr(primary, field) in (None, "") and getattr(secondary, field) not in (
+                None,
+                "",
+            ):
+                setattr(primary, field, getattr(secondary, field))
+
+    # Archive secondary — never hard-delete
+    secondary.archived = True
+    secondary.notes = (
+        f"[Merged into {primary.id}] {secondary.notes or ''}"
+    ).strip()
+
+    db.add(
+        AuditEvent(
+            organization_id=auth.organization_id,
+            actor_user_id=auth.user_id,
+            entity_type="contact",
+            entity_id=primary.id,
+            action="merge",
+            summary=f"Merged contact {secondary.id} into {primary.id}",
+            details_json=json.dumps(
+                {
+                    "primary_id": str(primary.id),
+                    "secondary_id": str(secondary.id),
+                    "reassigned": reassigned,
+                }
+            ),
+        )
+    )
+    db.commit()
+    db.refresh(primary)
+    db.refresh(secondary)
+
+    return ContactMergeResponse(
+        primary=ContactListItem.model_validate(primary),
+        secondary=ContactListItem.model_validate(secondary),
+        reassigned=reassigned,
+        message="Secondary contact archived; related records reassigned. Nothing was deleted.",
+    )
+
+
+@router.get("/export")
+def export_contacts_csv(
+    include_archived: bool = Query(False),
+    auth: AuthContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    filters = [Contact.organization_id == auth.organization_id]
+    if not include_archived:
+        filters.append(Contact.archived.is_(False))
+    if auth.role == UserRole.SALES_REP.value:
+        filters.append(Contact.owner_user_id == auth.user_id)
+
+    rows = db.scalars(
+        select(Contact)
+        .where(*filters)
+        .order_by(Contact.last_name, Contact.first_name)
+    ).all()
+
+    payload = rows_to_csv(
+        CONTACT_EXPORT_FIELDS,
+        [
+            {
+                "id": str(c.id),
+                "first_name": c.first_name,
+                "last_name": c.last_name,
+                "email": c.email,
+                "phone": c.phone,
+                "title": c.title,
+                "company_id": str(c.company_id) if c.company_id else "",
+                "notes": c.notes,
+                "archived": str(c.archived).lower(),
+            }
+            for c in rows
+        ],
+    )
+    return Response(
+        content=payload,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="contacts.csv"',
+        },
+    )
+
+
+@router.post("/import", response_model=CsvImportResult)
+async def import_contacts_csv(
+    file: UploadFile = File(...),
+    auth: AuthContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CsvImportResult:
+    raw = await file.read()
+    if not raw:
+        raise ApiError(status_code=400, code="empty_file", message="CSV file is empty")
+
+    try:
+        parsed = parse_csv(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status_code=400,
+            code="invalid_csv",
+            message=f"Could not parse CSV: {exc}",
+        ) from exc
+
+    created = 0
+    skipped = 0
+    errors: list[str] = []
+    created_ids: list[UUID] = []
+
+    for idx, row in enumerate(parsed, start=2):
+        first = row.get("first_name", "").strip()
+        last = row.get("last_name", "").strip()
+        if not first or not last:
+            skipped += 1
+            errors.append(f"Row {idx}: first_name and last_name are required")
+            continue
+        contact = Contact(
+            organization_id=auth.organization_id,
+            owner_user_id=auth.user_id,
+            first_name=first[:100],
+            last_name=last[:100],
+            email=(row.get("email") or None),
+            phone=(row.get("phone") or None),
+            title=(row.get("title") or None) or None,
+            notes=(row.get("notes") or None) or None,
+        )
+        if contact.email:
+            contact.email = contact.email.strip()[:320] or None
+        if contact.phone:
+            contact.phone = contact.phone.strip()[:50] or None
+        if contact.title:
+            contact.title = contact.title[:120]
+        db.add(contact)
+        db.flush()
+        created_ids.append(contact.id)
+        created += 1
+
+    db.commit()
+    # Silence unused import fields constant for documentation symmetry
+    _ = CONTACT_IMPORT_FIELDS
+    return CsvImportResult(
+        created=created,
+        skipped=skipped,
+        errors=errors[:50],
+        created_ids=created_ids,
     )
 
 

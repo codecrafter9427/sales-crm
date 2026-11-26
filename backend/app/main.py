@@ -14,10 +14,10 @@ settings = get_settings()
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.3.0-m3",
+    version="0.4.0-m4",
     description=(
-        "Sales CRM portfolio MVP — Milestone 3: "
-        "AI lead brief, follow-up drafts, Next-best-action Inbox."
+        "Sales CRM portfolio MVP — Milestone 4: "
+        "UX polish, duplicate merge, CSV import/export, sales reports."
     ),
 )
 
@@ -60,7 +60,7 @@ def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         service="sales-crm",
-        version="0.3.0-m3",
+        version="0.4.0-m4",
     )
 
 

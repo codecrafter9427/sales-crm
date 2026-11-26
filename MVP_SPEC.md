@@ -1,6 +1,6 @@
 # Sales CRM — MVP Specification
 
-Portfolio MVP for Product 2 (Sales CRM). **Milestone 3** delivers AI lead brief, follow-up drafts, and the Next-best-action Inbox differentiator. Mobile polish remains backlog (M4).
+Portfolio MVP for Product 2 (Sales CRM). **Milestone 4** delivers UX polish, duplicate review/merge, CSV import/export, sales reports, DEMO checklist, and Flutter API-backed screens.
 
 ## Purpose
 
@@ -22,17 +22,17 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 |--------|--------|--------|
 | Organization | Tenant root | Model + seed |
 | User | Auth subject + role membership | Model + seed + JWT |
-| Contact | Person linked to company | Full CRUD (org-scoped) |
+| Contact | Person linked to company | Full CRUD + duplicates/merge + CSV |
 | Company | Account / organization customer | Full CRUD (org-scoped) |
-| Lead | Source, status, owner, tags, notes | Full CRUD + list/filter |
+| Lead | Source, status, owner, tags, notes | Full CRUD + CSV |
 | Deal | Amount, currency, stage, probability, expected close | Full CRUD + stage updates |
 | Pipeline | Named pipeline configuration | List/get + board totals |
 | PipelineStage | New, Qualified, Proposal, Negotiation, Won, Lost | Seeded; board columns |
 | Activity | Calls, meetings, emails logged, notes | Create + chronological timeline |
 | Task | Due date, priority, completion, assignment | Full CRUD + today filter |
-| Tag | Lead/contact labeling | Model + seed (M4 polish) |
+| Tag | Lead/contact labeling | Model + seed |
 | LeadSource | Capture attribution | Model + seed |
-| AuditEvent | Approvals and important mutations | Stage-change audit events |
+| AuditEvent | Approvals and important mutations | Stage-change + merge audit events |
 
 ## API groups (`/api/v1`)
 
@@ -41,15 +41,19 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | `/auth/demo-login` | Demo JWT against seeded users |
 | `/auth/me` | Current user + organization |
 | `/contacts` | Org-scoped CRUD |
+| `/contacts/duplicates` | Email/phone duplicate groups |
+| `/contacts/merge` | Review merge — archive secondary, never hard-delete |
+| `/contacts/export` · `/contacts/import` | CSV |
 | `/companies` | Org-scoped CRUD |
 | `/leads` | Org-scoped CRUD + status/search filters |
+| `/leads/export` · `/leads/import` | CSV |
 | `/deals` | Org-scoped CRUD |
 | `/deals/{id}/stage` | Stage update; Won/Lost requires `confirm_won_lost` |
 | `/pipelines` | List/get |
 | `/pipelines/{id}/board` | Kanban columns + open/won/lost totals |
 | `/activities` | Create + chronological list (timeline) |
 | `/tasks` | CRUD + `/today` |
-| `/reports/sales` | Coming Soon stub |
+| `/reports/sales` | Stage conversion + pipeline by owner |
 | `/ai/lead-brief` | Auth + authorized notes/activity summary via AIProvider |
 | `/ai/follow-up-draft` | Auth + draft-only message (never auto-sent) |
 | `/ai/next-actions` | Rules-first Inbox with explainable reasons |
@@ -59,27 +63,30 @@ Shared conventions: REST JSON, UUID PKs, UTC timestamps, decimal monetary values
 AI request baseline: `{input, context_ids, options}`  
 AI response baseline: `{result, explanation, sources:[{type,id,label}], requires_confirmation}`
 
-## Web (M3)
+## Web (M4)
 
 - Dashboard: open pipeline value, open tasks, won total, next-action count
-- Contact/company directory with create forms and searchable list
-- Lead capture with status filter + **lead brief** + **follow-up draft** (edit/copy)
+- Contact/company directory with create forms, searchable list, CSV import/export
+- Duplicate contacts page with explicit merge confirmation
+- Lead capture with status filter, CSV, **lead brief** + **follow-up draft** (edit/copy)
 - Deal create + pipeline Kanban stage updates (confirm Won/Lost)
 - Activity timeline on contact (chronological); add note
-- Tasks create/complete
+- Tasks create/complete with loading/empty states
+- Sales reports: stage conversion + pipeline by owner
 - **Next-best-action Inbox** with reasons + create-task action
+- Shared loading / error / empty messaging on major lists
 
-Deferred: duplicate merge UI, CSV import/export, saved views.
+Deferred / backlog: saved views, OCR, offline drafts, richer source/won-lost reason charts.
 
-## Mobile baseline (planned — M4; can wait)
+## Mobile (M4)
 
-- Today’s tasks, overdue reminders, pipeline summary
-- Contact/company profile; create/edit lead and deal
-- Quick note, call outcome, meeting, follow-up task
-- Deal pipeline and stage update
-- Business card camera + free on-device OCR (review before save)
-- Offline lead/note drafts with sync state
-- In-app reminders without paid push
+- Today’s open tasks from API
+- Pipeline board summary from API
+- Create/list leads against shared API (appears on web)
+- Demo login against seeded Admin
+- Flutter SDK documented as required for device run; missing SDK does not block web/API demos
+
+Still Coming Soon: business card OCR, offline drafts/sync, in-app reminders, deal stage update from mobile.
 
 ## AI features (M3)
 
@@ -106,49 +113,45 @@ Each item must show an **explainable reason** and offer a **create task** action
 
 | # | Criterion | Status |
 |---|-----------|--------|
-| 1 | Mobile-created lead appears on web | Not started (M4) |
+| 1 | Mobile-created lead appears on web | **Met (M4)** when Flutter + API running |
 | 2 | Stage changes update pipeline totals | **Met (M2)** |
 | 3 | Activity timeline is chronological | **Met (M2)** |
-| 4 | Duplicate suggestion can be reviewed/merged | Deferred (UI polish) |
+| 4 | Duplicate suggestion can be reviewed/merged | **Met (M4)** |
 | 5 | Follow-up is draft only (never auto-sent) | **Met (M3)** |
 | 6 | Next-action item has explainable reason + task action | **Met (M3)** |
 | 7 | Local setup: Docker Postgres + migrations + seed + health + demo login | **Met (M1)** |
-| 8 | Org-scoped auth enforced server-side | **Met (M1–M3)** |
+| 8 | Org-scoped auth enforced server-side | **Met (M1–M4)** |
 | 9 | No paid APIs required | **Met** |
+| 10 | CSV import/export for contacts or leads | **Met (M4)** |
+| 11 | Basic sales reports (stage / by owner) | **Met (M4)** |
 
 ## Seed targets
 
-25 contacts, 10 companies, 15 leads, 12 deals across stages, 30 activities/tasks. Fictional data only. Demo org with Admin, Sales Manager, and Sales Rep. Isolation tenant for cross-org tests. Includes overdue tasks and backdated open deals for Inbox demos.
+25 contacts (+ intentional duplicate email/phone pairs), 10 companies, 15 leads, 12 deals across stages, 30 activities/tasks. Fictional data only. Demo org with Admin, Sales Manager, and Sales Rep. Isolation tenant for cross-org tests. Includes overdue tasks and backdated open deals for Inbox demos.
 
 ## Backlog by milestone
 
 ### Milestone 2 — Core CRM — **Done**
 
-- Full CRUD for contacts, companies, leads, deals, activities, tasks
-- Pipeline Kanban and Won/Lost confirmation
-- Activity timeline (chronological)
-- Sales Rep assignment scoping (owner/assignee filters)
-- Web primary workflow end-to-end
-- Deferred: duplicate detection review/merge UI polish, CSV
-
 ### Milestone 3 — AI + differentiator — **Done**
 
-- AIProvider + DemoAIProvider + optional Ollama adapter (fallback when unreachable)
-- Lead brief, follow-up draft (draft-only)
-- Next-best-action Inbox with explainable reasons + create-task from item
-- Web UI for brief, draft, and Inbox
-- Tests for demo AI, prioritization reasons, and AI auth
+### Milestone 4 — Polish + mobile — **Done**
 
-### Milestone 4 — Polish + mobile
+- UX loading/error/empty polish; Won/Lost confirm tightened
+- Duplicate detection by email/phone; review/merge never auto-deletes
+- CSV import/export; sales reports (stage conversion, pipeline by owner)
+- Flutter API screens + SDK requirement docs
+- pytest expansion; web typecheck/lint; DEMO.md
 
-- Flutter OCR path, offline drafts, in-app reminders
-- CSV import/export, saved views, sales reports
-- Broader API/E2E tests, lint/type gates, demo recording
-- Production-hardening notes (rate limits, audit completeness)
+### Remaining backlog (post-M4)
+
+- Saved views
+- Business card OCR + offline drafts + in-app reminders
+- Broader source conversion / won-lost reason analytics UI
+- Production-hardening (rate limits, richer audit)
 
 ## Assumptions
 
 - Single-product folder under `products/sales-crm/`; no cross-product coupling
 - Free stack only; Ollama optional
-- Vertical slice first when implementing features; backlog stays visible
-- Mobile run can wait past M3
+- Flutter missing must not block web/API milestone acceptance

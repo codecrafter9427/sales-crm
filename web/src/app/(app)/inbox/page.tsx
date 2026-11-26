@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { StateMessage } from "@/components/StateMessage";
 import {
   NextActionItem,
   createTask,
@@ -17,23 +18,30 @@ export default function InboxPage() {
   const [items, setItems] = useState<NextActionItem[]>([]);
   const [explanation, setExplanation] = useState<string>("");
   const [provider, setProvider] = useState<string>("");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
+    setLoading(true);
     setError(null);
-    const res = await getNextActions();
-    const list = (res.result.items as NextActionItem[]) ?? [];
-    setItems(list);
-    setExplanation(res.explanation);
-    setProvider(String(res.result.provider ?? "demo"));
+    try {
+      const res = await getNextActions();
+      const list = (res.result.items as NextActionItem[]) ?? [];
+      setItems(list);
+      setExplanation(res.explanation);
+      setProvider(String(res.result.provider ?? "demo"));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    reload().catch((err) =>
-      setError(err instanceof Error ? err.message : "Failed to load inbox"),
-    );
+    reload().catch((err) => {
+      setError(err instanceof Error ? err.message : "Failed to load inbox");
+      setLoading(false);
+    });
   }, [reload]);
 
   async function onCreateTask(item: NextActionItem) {
@@ -66,7 +74,7 @@ export default function InboxPage() {
         Each item explains why it ranked here. Creating a task is always
         explicit — nothing is auto-sent or auto-mutated.
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}
 
       <div className="toolbar">
@@ -74,17 +82,19 @@ export default function InboxPage() {
           Refresh inbox
         </button>
         <span className="muted">
-          {items.length} items · provider {provider}
+          {items.length} items · provider {provider || "—"}
         </span>
       </div>
 
       {explanation ? <p className="ai-explainer">{explanation}</p> : null}
 
       <div className="inbox-list">
-        {items.length === 0 ? (
-          <p className="muted">No prioritized actions right now.</p>
-        ) : (
-          items.map((item) => (
+        <StateMessage
+          loading={loading}
+          empty={!loading && items.length === 0}
+          emptyText="No prioritized actions right now."
+        >
+          {items.map((item) => (
             <article key={item.id} className="inbox-card">
               <header>
                 <span className="badge">{KIND_LABEL[item.kind] ?? item.kind}</span>
@@ -105,8 +115,8 @@ export default function InboxPage() {
                 </button>
               </div>
             </article>
-          ))
-        )}
+          ))}
+        </StateMessage>
       </div>
     </section>
   );

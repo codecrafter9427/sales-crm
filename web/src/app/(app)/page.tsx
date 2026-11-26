@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { StateMessage } from "@/components/StateMessage";
 import {
   getNextActions,
   getPipelineBoard,
@@ -14,10 +15,13 @@ export default function DashboardPage() {
   const [wonTotal, setWonTotal] = useState<string>("—");
   const [openTasks, setOpenTasks] = useState<string>("—");
   const [nextActions, setNextActions] = useState<string>("—");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
+      setLoading(true);
+      setError(null);
       try {
         const [pipelines, tasks, inbox] = await Promise.all([
           listPipelines(),
@@ -34,6 +38,8 @@ export default function DashboardPage() {
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Dashboard load failed");
+      } finally {
+        setLoading(false);
       }
     })();
   }, []);
@@ -46,25 +52,26 @@ export default function DashboardPage() {
         Open pipeline value, tasks, and Next-best-action Inbox count from live
         org data.
       </p>
-      {error ? <p className="error">{error}</p> : null}
-      <div className="stat-grid">
-        <div className="stat">
-          <span className="muted">Open pipeline</span>
-          <strong>{openValue}</strong>
+      <StateMessage loading={loading} error={error}>
+        <div className="stat-grid">
+          <div className="stat">
+            <span className="muted">Open pipeline</span>
+            <strong>{openValue}</strong>
+          </div>
+          <div className="stat">
+            <span className="muted">Open tasks</span>
+            <strong>{openTasks}</strong>
+          </div>
+          <div className="stat">
+            <span className="muted">Won total</span>
+            <strong>{wonTotal}</strong>
+          </div>
+          <div className="stat">
+            <span className="muted">Next actions</span>
+            <strong>{nextActions}</strong>
+          </div>
         </div>
-        <div className="stat">
-          <span className="muted">Open tasks</span>
-          <strong>{openTasks}</strong>
-        </div>
-        <div className="stat">
-          <span className="muted">Won total</span>
-          <strong>{wonTotal}</strong>
-        </div>
-        <div className="stat">
-          <span className="muted">Next actions</span>
-          <strong>{nextActions}</strong>
-        </div>
-      </div>
+      </StateMessage>
       <div className="actions">
         <Link href="/inbox" className="button-link">
           Open Next-best-action Inbox
@@ -72,8 +79,11 @@ export default function DashboardPage() {
         <Link href="/pipeline" className="button-link ghost-link">
           Open pipeline
         </Link>
-        <Link href="/leads" className="button-link ghost-link">
-          Lead AI assist
+        <Link href="/reports" className="button-link ghost-link">
+          Sales reports
+        </Link>
+        <Link href="/duplicates" className="button-link ghost-link">
+          Review duplicates
         </Link>
       </div>
     </section>

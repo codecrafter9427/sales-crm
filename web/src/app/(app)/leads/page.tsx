@@ -1,13 +1,17 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { StateMessage } from "@/components/StateMessage";
 import {
   AIResponse,
   Lead,
   createLead,
+  exportLeadsCsv,
   getFollowUpDraft,
   getLeadBrief,
+  importLeadsCsv,
   listLeads,
+  triggerBlobDownload,
 } from "@/lib/api";
 
 const STATUSES = [
@@ -33,22 +37,32 @@ export default function LeadsPage() {
   const [draftSubject, setDraftSubject] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
-    const res = await listLeads({
-      search: search || undefined,
-      status: status || undefined,
-      page_size: 50,
-    });
-    setLeads(res.items);
-    setTotal(res.total);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await listLeads({
+        search: search || undefined,
+        status: status || undefined,
+        page_size: 50,
+      });
+      setLeads(res.items);
+      setTotal(res.total);
+    } finally {
+      setLoading(false);
+    }
   }, [search, status]);
 
   useEffect(() => {
-    reload().catch((err) =>
-      setError(err instanceof Error ? err.message : "Failed to load leads"),
-    );
+    reload().catch((err) => {
+      setError(err instanceof Error ? err.message : "Failed to load leads");
+      setLoading(false);
+    });
   }, [reload]);
 
   async function onCreate(e: FormEvent) {
@@ -118,6 +132,33 @@ export default function LeadsPage() {
     }
   }
 
+  async function onExport() {
+    setError(null);
+    try {
+      const blob = await exportLeadsCsv();
+      triggerBlobDownload(blob, "leads.csv");
+      setNotice("Leads CSV downloaded.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    }
+  }
+
+  async function onImport(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    try {
+      const result = await importLeadsCsv(file);
+      setNotice(
+        `Import finished: ${result.created} created, ${result.skipped} skipped.`,
+      );
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Import failed");
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
   const keyPoints = Array.isArray(brief?.result.key_points)
     ? (brief?.result.key_points as string[])
     : [];
@@ -127,10 +168,11 @@ export default function LeadsPage() {
       <p className="eyebrow">Capture</p>
       <h1>Leads</h1>
       <p className="muted">
-        Create leads, filter by status, then generate an AI lead brief or a
-        draft-only follow-up (never auto-sent).
+        Create leads, filter by status, CSV import/export, then generate an AI
+        lead brief or a draft-only follow-up (never auto-sent).
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {notice ? <p className="notice">{notice}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
 
       <form className="inline-form" onSubmit={onCreate}>
         <h2>New lead</h2>
@@ -168,34 +210,57 @@ export default function LeadsPage() {
                 </option>
               ))}
             </select>
+            <button type="button" className="ghost" onClick={onExport}>
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => fileRef.current?.click()}
+            >
+              Import CSV
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={(e) => onImport(e.target.files?.[0])}
+            />
             <span className="muted">{total} matches</span>
           </div>
 
           <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Status</th>
-                  <th>Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {leads.map((lead) => (
-                  <tr
-                    key={lead.id}
-                    className={selected?.id === lead.id ? "selected" : undefined}
-                    onClick={() => selectLead(lead)}
-                  >
-                    <td>{lead.title}</td>
-                    <td>
-                      <span className="badge">{lead.status}</span>
-                    </td>
-                    <td>{lead.notes ?? "—"}</td>
+            <StateMessage
+              loading={loading}
+              empty={!loading && leads.length === 0}
+              emptyText="No leads match this filter."
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Notes</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {leads.map((lead) => (
+                    <tr
+                      key={lead.id}
+                      className={selected?.id === lead.id ? "selected" : undefined}
+                      onClick={() => selectLead(lead)}
+                    >
+                      <td>{lead.title}</td>
+                      <td>
+                        <span className="badge">{lead.status}</span>
+                      </td>
+                      <td>{lead.notes ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </StateMessage>
           </div>
         </div>
 
@@ -275,7 +340,9 @@ export default function LeadsPage() {
               ) : null}
             </>
           ) : (
-            <p className="muted">Select a lead to generate a brief or draft.</p>
+            <p className="muted state-empty">
+              Select a lead to generate a brief or draft.
+            </p>
           )}
         </div>
       </div>
