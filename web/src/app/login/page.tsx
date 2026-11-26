@@ -34,7 +34,7 @@ export default function LoginPage() {
         <h1>Demo login</h1>
         <p className="muted">
           Demo JWT login against seeded users. Use documented credentials.
-          Most CRM workflows are Coming Soon (Milestone 2).
+          Demo org credentials. Contacts, leads, deals, pipeline, and tasks are live (M2).
         </p>
         <form onSubmit={onSubmit}>
           <label>

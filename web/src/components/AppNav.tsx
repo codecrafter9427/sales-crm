@@ -6,12 +6,12 @@ import { clearDemoSession, getDemoEmail } from "@/lib/auth";
 import { useEffect, useState } from "react";
 
 const links = [
-  { href: "/", label: "Dashboard" },
-  { href: "/contacts", label: "Contacts" },
-  { href: "/leads", label: "Leads" },
-  { href: "/deals", label: "Deals" },
-  { href: "/pipeline", label: "Pipeline" },
-  { href: "/tasks", label: "Tasks" },
+  { href: "/", label: "Dashboard", soon: false },
+  { href: "/contacts", label: "Contacts", soon: false },
+  { href: "/leads", label: "Leads", soon: false },
+  { href: "/deals", label: "Deals", soon: false },
+  { href: "/pipeline", label: "Pipeline", soon: false },
+  { href: "/tasks", label: "Tasks", soon: false },
 ];
 
 export function AppNav() {
@@ -34,7 +34,7 @@ export function AppNav() {
         <span className="brand-mark">SC</span>
         <div>
           <strong>Sales CRM</strong>
-          <small>Portfolio skeleton</small>
+          <small>Milestone 2</small>
         </div>
       </div>
       <nav>
@@ -47,9 +47,7 @@ export function AppNav() {
               className={active ? "nav-link active" : "nav-link"}
             >
               {link.label}
-              {link.href !== "/" ? (
-                <span className="soon-chip">Soon</span>
-              ) : null}
+              {link.soon ? <span className="soon-chip">Soon</span> : null}
             </Link>
           );
         })}

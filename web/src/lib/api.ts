@@ -1,5 +1,141 @@
+import { getDemoToken } from "@/lib/auth";
+
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8002";
+
+export type Paginated<T> = {
+  items: T[];
+  page: number;
+  page_size: number;
+  total: number;
+  organization_id: string;
+};
+
+export type Contact = {
+  id: string;
+  organization_id: string;
+  company_id: string | null;
+  owner_user_id: string | null;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  title: string | null;
+  notes: string | null;
+  archived: boolean;
+};
+
+export type Company = {
+  id: string;
+  name: string;
+  domain: string | null;
+  industry: string | null;
+  phone: string | null;
+  website: string | null;
+  archived: boolean;
+};
+
+export type Lead = {
+  id: string;
+  title: string;
+  status: string;
+  company_id: string | null;
+  contact_id: string | null;
+  source_id: string | null;
+  owner_user_id: string | null;
+  notes: string | null;
+  archived: boolean;
+};
+
+export type Deal = {
+  id: string;
+  name: string;
+  pipeline_id: string;
+  stage_id: string;
+  amount: string;
+  currency: string;
+  probability: number;
+  expected_close_date: string | null;
+  won_reason: string | null;
+  lost_reason: string | null;
+  archived: boolean;
+};
+
+export type PipelineStage = {
+  id: string;
+  name: string;
+  position: number;
+  probability: number;
+  is_won: boolean;
+  is_lost: boolean;
+};
+
+export type Pipeline = {
+  id: string;
+  name: string;
+  is_default: boolean;
+  stages: PipelineStage[];
+};
+
+export type PipelineBoard = {
+  pipeline: Pipeline;
+  stages: {
+    stage_id: string;
+    stage_name: string;
+    position: number;
+    is_won: boolean;
+    is_lost: boolean;
+    deal_count: number;
+    total_amount: string;
+    deals: Deal[];
+  }[];
+  open_pipeline_value: string;
+  won_total: string;
+  lost_total: string;
+};
+
+export type Activity = {
+  id: string;
+  activity_type: string;
+  subject: string;
+  body: string | null;
+  occurred_at: string;
+  contact_id: string | null;
+  deal_id: string | null;
+  lead_id: string | null;
+};
+
+export type Task = {
+  id: string;
+  title: string;
+  description: string | null;
+  due_at: string | null;
+  priority: string;
+  status: string;
+  completed_at: string | null;
+};
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = getDemoToken();
+  const headers = new Headers(options.headers);
+  headers.set("Content-Type", "application/json");
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(body?.error?.message ?? `Request failed (${res.status})`);
+  }
+  return body as T;
+}
 
 export async function apiHealth(): Promise<{ status: string }> {
   const res = await fetch(`${API_BASE}/health`, { cache: "no-store" });
@@ -23,6 +159,176 @@ export async function demoLogin(
     throw new Error(body?.error?.message ?? "Login failed");
   }
   return res.json();
+}
+
+export function listContacts(params?: {
+  search?: string;
+  page_size?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.search) q.set("search", params.search);
+  q.set("page_size", String(params?.page_size ?? 50));
+  return apiFetch<Paginated<Contact>>(`/api/v1/contacts?${q}`);
+}
+
+export function createContact(payload: {
+  first_name: string;
+  last_name: string;
+  email?: string;
+  phone?: string;
+  title?: string;
+  company_id?: string;
+  notes?: string;
+}) {
+  return apiFetch<Contact>("/api/v1/contacts", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listCompanies(params?: { search?: string; page_size?: number }) {
+  const q = new URLSearchParams();
+  if (params?.search) q.set("search", params.search);
+  q.set("page_size", String(params?.page_size ?? 50));
+  return apiFetch<Paginated<Company>>(`/api/v1/companies?${q}`);
+}
+
+export function createCompany(payload: {
+  name: string;
+  domain?: string;
+  industry?: string;
+  phone?: string;
+}) {
+  return apiFetch<Company>("/api/v1/companies", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listLeads(params?: {
+  search?: string;
+  status?: string;
+  page_size?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.search) q.set("search", params.search);
+  if (params?.status) q.set("status", params.status);
+  q.set("page_size", String(params?.page_size ?? 50));
+  return apiFetch<Paginated<Lead>>(`/api/v1/leads?${q}`);
+}
+
+export function createLead(payload: {
+  title: string;
+  status?: string;
+  notes?: string;
+  company_id?: string;
+}) {
+  return apiFetch<Lead>("/api/v1/leads", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listDeals(params?: { page_size?: number }) {
+  const q = new URLSearchParams();
+  q.set("page_size", String(params?.page_size ?? 50));
+  return apiFetch<Paginated<Deal>>(`/api/v1/deals?${q}`);
+}
+
+export function createDeal(payload: {
+  name: string;
+  pipeline_id: string;
+  stage_id: string;
+  amount?: string;
+  currency?: string;
+}) {
+  return apiFetch<Deal>("/api/v1/deals", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDealStage(
+  dealId: string,
+  payload: {
+    stage_id: string;
+    confirm_won_lost?: boolean;
+    won_reason?: string;
+    lost_reason?: string;
+  },
+) {
+  return apiFetch<Deal>(`/api/v1/deals/${dealId}/stage`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listPipelines() {
+  return apiFetch<{ items: Pipeline[]; organization_id: string }>(
+    "/api/v1/pipelines",
+  );
+}
+
+export function getPipelineBoard(pipelineId: string) {
+  return apiFetch<PipelineBoard>(`/api/v1/pipelines/${pipelineId}/board`);
+}
+
+export function listActivities(params: {
+  contact_id?: string;
+  deal_id?: string;
+  lead_id?: string;
+  chronological?: boolean;
+}) {
+  const q = new URLSearchParams();
+  if (params.contact_id) q.set("contact_id", params.contact_id);
+  if (params.deal_id) q.set("deal_id", params.deal_id);
+  if (params.lead_id) q.set("lead_id", params.lead_id);
+  q.set("chronological", String(params.chronological ?? true));
+  q.set("page_size", "50");
+  return apiFetch<Paginated<Activity>>(`/api/v1/activities?${q}`);
+}
+
+export function createActivity(payload: {
+  activity_type: string;
+  subject: string;
+  body?: string;
+  contact_id?: string;
+  deal_id?: string;
+  lead_id?: string;
+}) {
+  return apiFetch<Activity>("/api/v1/activities", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listTasks(params?: { status?: string; page_size?: number }) {
+  const q = new URLSearchParams();
+  if (params?.status) q.set("status", params.status);
+  q.set("page_size", String(params?.page_size ?? 50));
+  return apiFetch<Paginated<Task>>(`/api/v1/tasks?${q}`);
+}
+
+export function createTask(payload: {
+  title: string;
+  description?: string;
+  priority?: string;
+  due_at?: string;
+}) {
+  return apiFetch<Task>("/api/v1/tasks", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateTask(
+  taskId: string,
+  payload: { status?: string; priority?: string },
+) {
+  return apiFetch<Task>(`/api/v1/tasks/${taskId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
 }
 
 export { API_BASE };

@@ -2,13 +2,13 @@
 
 Lightweight CRM for small service businesses and B2B teams to manage contacts, companies, leads, deals, and follow-ups.
 
-**Milestone 1 complete:** Docker Postgres, SQLAlchemy models, Alembic migrations, demo JWT auth with org scoping, seed data, `/health`, and auth/tenant smoke tests. Full CRM workflows (Kanban, merge, AI briefs) are deferred to later milestones.
+**Milestone 2 complete (web primary):** org-scoped Contacts/Companies/Leads/Deals CRUD, pipeline Kanban with Won/Lost confirmation + totals, activity timeline, tasks, API tests, and web UI for those paths. AI Inbox and Flutter device run remain later milestones.
 
 ## Purpose
 
 - Capture and organize leads and deals across a configurable pipeline
 - Track activities and tasks with ownership and due dates
-- Surface a **Next-best-action Inbox** (differentiator) that prioritizes overdue tasks, stale deals, and leads without a next step
+- Surface a **Next-best-action Inbox** (differentiator) that prioritizes overdue tasks, stale deals, and leads without a next step (M3)
 - Demo locally with free tooling only (no paid APIs required)
 
 ## Stack
@@ -18,7 +18,7 @@ Lightweight CRM for small service businesses and B2B teams to manage contacts, c
 | Web | Next.js + TypeScript |
 | Backend | FastAPI + Pydantic + SQLAlchemy + Alembic |
 | Database | PostgreSQL (UUID primary keys) |
-| Mobile | Flutter (optional for M1) |
+| Mobile | Flutter (optional until M4) |
 | AI | `AIProvider` + deterministic `DemoAIProvider`; optional Ollama adapter stub |
 | Auth | Demo JWT against seeded users; org claim enforced server-side |
 
@@ -31,7 +31,7 @@ products/sales-crm/
   .env.example
   docker-compose.yml
   backend/          # FastAPI API
-  web/              # Next.js app shell
+  web/              # Next.js app
   mobile/           # Flutter shell
 ```
 
@@ -39,8 +39,8 @@ products/sales-crm/
 
 - Docker Desktop (for PostgreSQL)
 - Python 3.11+
-- Node.js 20+ (web shell)
-- Flutter SDK (mobile — can wait until later milestones)
+- Node.js 20+ (web)
+- Flutter SDK (mobile — can wait)
 
 ## Setup
 
@@ -81,8 +81,6 @@ uvicorn app.main:app --reload --port 8002
 - Health: `GET http://localhost:8002/health`
 - API prefix: `/api/v1`
 - OpenAPI: `http://localhost:8002/docs`
-- Auth: `POST /api/v1/auth/demo-login`, `GET /api/v1/auth/me`
-- Org-scoped contacts list: `GET /api/v1/contacts` (Bearer required)
 
 ### 4. Web
 
@@ -92,11 +90,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3002`. Sign in with demo credentials. Most CRM routes remain **Coming Soon** until Milestone 2.
+Open `http://localhost:3002`. Sign in with demo credentials.
 
 ### 5. Mobile
 
-Optional for Milestone 1. Flutter shell shows Today’s tasks / pipeline stubs only.
+Optional. Flutter shell can wait until Milestone 4.
 
 ```bash
 cd mobile
@@ -119,10 +117,20 @@ All passwords: `demo`
 |-------|------|--------|
 | `demo@salescrm.local` | Admin | Primary demo org (Acme Field Services) |
 | `manager@salescrm.local` | Sales Manager | Same org |
-| `rep@salescrm.local` | Sales Rep | Same org |
+| `rep@salescrm.local` | Sales Rep | Same org — sees assigned records |
 | `other@salescrm.local` | Admin | Isolation tenant only — for tenant tests |
 
 Seed includes (primary org): 25 contacts, 10 companies, 15 leads, 12 deals across 6 stages, 18 activities + 12 tasks (30 combined). Fictional data only.
+
+## Milestone 2 demo steps (web)
+
+1. Start Docker Postgres, migrate, seed, and run API on `:8002` (commands above).
+2. Run web on `:3002` and sign in as `demo@salescrm.local` / `demo`.
+3. **Contacts:** open Contacts → create a company and a contact → select the contact → add a note → confirm the timeline is chronological (oldest first).
+4. **Leads:** open Leads → create a lead → filter by status `new` / search by title.
+5. **Deals + Pipeline:** open Deals → create a deal → open Pipeline → move the deal across open stages → confirm open totals change → move to **Won** or **Lost**, confirm in the dialog, and verify Won/Lost totals update on the board header.
+6. **Tasks:** open Tasks → create a task → mark it complete.
+7. Optional API check: `http://localhost:8002/docs` — try `PATCH /deals/{id}/stage` with `confirm_won_lost=true` for Won/Lost.
 
 ## Tests
 
@@ -132,24 +140,25 @@ cd backend
 pytest -q
 ```
 
-Smoke coverage: `/health`, invalid login, multi-role login, contacts auth required, org-scoped lists, cross-tenant contact get → 404.
+Coverage: `/health`, demo auth, org-scoped contacts, M2 CRUD (companies/contacts/leads/deals/tasks), tenant isolation, pipeline stage change + Won/Lost confirmation + totals, chronological activities.
 
 ## Milestones
 
 | # | Focus | Status |
 |---|--------|--------|
 | **M1** | Env, Docker Postgres, models, Alembic, demo JWT + ≥2 roles, org scoping, seed, `/health`, auth/tenant smoke tests, README | **Done** |
-| **M2** | Contacts/companies/leads/deals/tasks CRUD, pipeline Kanban + Won/Lost confirm, activity timeline, duplicate review/merge, web primary workflow | Backlog |
+| **M2** | Contacts/companies/leads/deals/tasks CRUD, pipeline Kanban + Won/Lost confirm, activity timeline, web primary workflow, API tests | **Done** (duplicate merge UI polish deferred) |
 | **M3** | Ollama + DemoAIProvider wiring, lead brief, follow-up draft, Next-best-action Inbox differentiator | Backlog |
 | **M4** | Flutter OCR path, offline drafts, reports/CSV polish, E2E demo recording, lint/type gates | Backlog |
 
-## Known limitations
+## Known limitations / gaps
 
 - Prototype JWT demo auth only — not production security
-- Contact create/update and other CRM mutations are Coming Soon (M2)
-- Pipeline Kanban, duplicate merge, CSV, reports not implemented
+- Duplicate detection review/merge UI polish deferred
+- CSV import/export and saved views not implemented
+- Sales reports endpoints remain Coming Soon
 - AI providers do not call live models except via future Ollama wiring (M3)
 - Mobile has no offline sync, OCR, or push reminders (M4)
-- No fake functional buttons — unimplemented UI marked Coming Soon
+- Unimplemented surfaces (AI Inbox, CSV) stay disabled / Coming Soon
 
 See [MVP_SPEC.md](./MVP_SPEC.md) for roles, entities, API groups, acceptance criteria, and backlog.
