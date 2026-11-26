@@ -314,6 +314,9 @@ export function createTask(payload: {
   description?: string;
   priority?: string;
   due_at?: string;
+  lead_id?: string | null;
+  deal_id?: string | null;
+  contact_id?: string | null;
 }) {
   return apiFetch<Task>("/api/v1/tasks", {
     method: "POST",
@@ -328,6 +331,70 @@ export function updateTask(
   return apiFetch<Task>(`/api/v1/tasks/${taskId}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
+  });
+}
+
+export type AISource = {
+  type: string;
+  id: string;
+  label: string;
+};
+
+export type AIResponse = {
+  result: Record<string, unknown>;
+  explanation: string;
+  sources: AISource[];
+  requires_confirmation: boolean;
+};
+
+export type NextActionItem = {
+  id: string;
+  kind: "overdue_task" | "stale_deal" | "lead_no_next_step" | string;
+  title: string;
+  priority: string;
+  reason: string;
+  suggested_action: string;
+  lead_id?: string | null;
+  deal_id?: string | null;
+  task_id?: string | null;
+  contact_id?: string | null;
+  due_at?: string | null;
+};
+
+export function getLeadBrief(leadId: string) {
+  return apiFetch<AIResponse>("/api/v1/ai/lead-brief", {
+    method: "POST",
+    body: JSON.stringify({
+      input: { lead_id: leadId },
+      context_ids: [leadId],
+    }),
+  });
+}
+
+export function getFollowUpDraft(
+  leadId: string,
+  objective: string,
+  tone?: string,
+) {
+  return apiFetch<AIResponse>("/api/v1/ai/follow-up-draft", {
+    method: "POST",
+    body: JSON.stringify({
+      input: { lead_id: leadId, objective, tone: tone ?? "professional" },
+      context_ids: [leadId],
+    }),
+  });
+}
+
+export function getNextActions(options?: { stale_days?: number; limit?: number }) {
+  return apiFetch<AIResponse>("/api/v1/ai/next-actions", {
+    method: "POST",
+    body: JSON.stringify({
+      input: {},
+      options: {
+        stale_days: options?.stale_days ?? 14,
+        limit: options?.limit ?? 50,
+      },
+    }),
   });
 }
 

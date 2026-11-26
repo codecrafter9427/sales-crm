@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 const links = [
   { href: "/", label: "Dashboard", soon: false },
+  { href: "/inbox", label: "Inbox", soon: false },
   { href: "/contacts", label: "Contacts", soon: false },
   { href: "/leads", label: "Leads", soon: false },
   { href: "/deals", label: "Deals", soon: false },
@@ -34,7 +35,7 @@ export function AppNav() {
         <span className="brand-mark">SC</span>
         <div>
           <strong>Sales CRM</strong>
-          <small>Milestone 2</small>
+          <small>Milestone 3</small>
         </div>
       </div>
       <nav>

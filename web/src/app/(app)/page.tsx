@@ -2,22 +2,31 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getPipelineBoard, listPipelines, listTasks } from "@/lib/api";
+import {
+  getNextActions,
+  getPipelineBoard,
+  listPipelines,
+  listTasks,
+} from "@/lib/api";
 
 export default function DashboardPage() {
   const [openValue, setOpenValue] = useState<string>("—");
   const [wonTotal, setWonTotal] = useState<string>("—");
   const [openTasks, setOpenTasks] = useState<string>("—");
+  const [nextActions, setNextActions] = useState<string>("—");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const [pipelines, tasks] = await Promise.all([
+        const [pipelines, tasks, inbox] = await Promise.all([
           listPipelines(),
           listTasks({ status: "open", page_size: 1 }),
+          getNextActions({ limit: 50 }),
         ]);
         setOpenTasks(String(tasks.total));
+        const items = (inbox.result.items as unknown[]) ?? [];
+        setNextActions(String(items.length));
         if (pipelines.items[0]) {
           const board = await getPipelineBoard(pipelines.items[0].id);
           setOpenValue(`$${Number(board.open_pipeline_value).toLocaleString()}`);
@@ -34,8 +43,8 @@ export default function DashboardPage() {
       <p className="eyebrow">Dashboard</p>
       <h1>Pipeline overview</h1>
       <p className="muted">
-        Live open pipeline value and open tasks from Milestone 2. Next-best-action
-        Inbox arrives in Milestone 3.
+        Open pipeline value, tasks, and Next-best-action Inbox count from live
+        org data.
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="stat-grid">
@@ -53,19 +62,19 @@ export default function DashboardPage() {
         </div>
         <div className="stat">
           <span className="muted">Next actions</span>
-          <strong>Soon</strong>
+          <strong>{nextActions}</strong>
         </div>
       </div>
       <div className="actions">
-        <Link href="/pipeline" className="button-link">
+        <Link href="/inbox" className="button-link">
+          Open Next-best-action Inbox
+        </Link>
+        <Link href="/pipeline" className="button-link ghost-link">
           Open pipeline
         </Link>
         <Link href="/leads" className="button-link ghost-link">
-          Create lead
+          Lead AI assist
         </Link>
-        <button type="button" disabled>
-          Open Next-best-action Inbox
-        </button>
       </div>
     </section>
   );

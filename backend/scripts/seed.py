@@ -342,6 +342,17 @@ def seed() -> None:
         db.add_all(deals)
         db.flush()
 
+        # Backdate a few open deals so Next-best-action Inbox can show stale deals.
+        stale_cutoff = now - timedelta(days=20)
+        for deal in deals:
+            stage = next(s for s in stages if s.id == deal.stage_id)
+            if stage.is_won or stage.is_lost:
+                continue
+            # Even indices typically lack seed activities (activities use odd i → deal).
+            if deals.index(deal) % 2 == 0:
+                deal.created_at = stale_cutoff
+                deal.updated_at = stale_cutoff
+
         activities: list[Activity] = []
         activity_types = [
             ActivityType.CALL,

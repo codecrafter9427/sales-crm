@@ -1,0 +1,113 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  NextActionItem,
+  createTask,
+  getNextActions,
+} from "@/lib/api";
+
+const KIND_LABEL: Record<string, string> = {
+  overdue_task: "Overdue task",
+  stale_deal: "Stale deal",
+  lead_no_next_step: "Lead needs next step",
+};
+
+export default function InboxPage() {
+  const [items, setItems] = useState<NextActionItem[]>([]);
+  const [explanation, setExplanation] = useState<string>("");
+  const [provider, setProvider] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setError(null);
+    const res = await getNextActions();
+    const list = (res.result.items as NextActionItem[]) ?? [];
+    setItems(list);
+    setExplanation(res.explanation);
+    setProvider(String(res.result.provider ?? "demo"));
+  }, []);
+
+  useEffect(() => {
+    reload().catch((err) =>
+      setError(err instanceof Error ? err.message : "Failed to load inbox"),
+    );
+  }, [reload]);
+
+  async function onCreateTask(item: NextActionItem) {
+    setBusyId(item.id);
+    setNotice(null);
+    setError(null);
+    try {
+      const task = await createTask({
+        title: `Follow up: ${item.title}`.slice(0, 200),
+        description: item.reason,
+        priority: item.priority || "medium",
+        lead_id: item.lead_id ?? undefined,
+        deal_id: item.deal_id ?? undefined,
+        contact_id: item.contact_id ?? undefined,
+      });
+      setNotice(`Task created: ${task.title}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create task");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="panel wide">
+      <p className="eyebrow">Differentiator</p>
+      <h1>Next-best-action Inbox</h1>
+      <p className="muted">
+        Prioritizes overdue tasks, stale deals, and leads without a next step.
+        Each item explains why it ranked here. Creating a task is always
+        explicit — nothing is auto-sent or auto-mutated.
+      </p>
+      {error ? <p className="error">{error}</p> : null}
+      {notice ? <p className="notice">{notice}</p> : null}
+
+      <div className="toolbar">
+        <button type="button" className="ghost" onClick={() => reload()}>
+          Refresh inbox
+        </button>
+        <span className="muted">
+          {items.length} items · provider {provider}
+        </span>
+      </div>
+
+      {explanation ? <p className="ai-explainer">{explanation}</p> : null}
+
+      <div className="inbox-list">
+        {items.length === 0 ? (
+          <p className="muted">No prioritized actions right now.</p>
+        ) : (
+          items.map((item) => (
+            <article key={item.id} className="inbox-card">
+              <header>
+                <span className="badge">{KIND_LABEL[item.kind] ?? item.kind}</span>
+                <span className="badge priority">{item.priority}</span>
+              </header>
+              <h2>{item.title}</h2>
+              <p className="reason">
+                <strong>Why: </strong>
+                {item.reason}
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => onCreateTask(item)}
+                >
+                  {busyId === item.id ? "Creating…" : "Create task"}
+                </button>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}

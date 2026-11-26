@@ -1,7 +1,14 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Lead, createLead, listLeads } from "@/lib/api";
+import {
+  AIResponse,
+  Lead,
+  createLead,
+  getFollowUpDraft,
+  getLeadBrief,
+  listLeads,
+} from "@/lib/api";
 
 const STATUSES = [
   "new",
@@ -18,6 +25,14 @@ export default function LeadsPage() {
   const [status, setStatus] = useState("");
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
+  const [selected, setSelected] = useState<Lead | null>(null);
+  const [objective, setObjective] = useState("check in");
+  const [brief, setBrief] = useState<AIResponse | null>(null);
+  const [draft, setDraft] = useState<AIResponse | null>(null);
+  const [draftBody, setDraftBody] = useState("");
+  const [draftSubject, setDraftSubject] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -53,13 +68,67 @@ export default function LeadsPage() {
     }
   }
 
+  function selectLead(lead: Lead) {
+    setSelected(lead);
+    setBrief(null);
+    setDraft(null);
+    setDraftBody("");
+    setDraftSubject("");
+    setCopied(false);
+  }
+
+  async function runBrief() {
+    if (!selected) return;
+    setBusy("brief");
+    setError(null);
+    try {
+      const res = await getLeadBrief(selected.id);
+      setBrief(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Lead brief failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runDraft() {
+    if (!selected) return;
+    setBusy("draft");
+    setError(null);
+    setCopied(false);
+    try {
+      const res = await getFollowUpDraft(selected.id, objective || "check in");
+      setDraft(res);
+      setDraftSubject(String(res.result.subject ?? ""));
+      setDraftBody(String(res.result.body ?? ""));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Follow-up draft failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function copyDraft() {
+    const text = `${draftSubject}\n\n${draftBody}`.trim();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setError("Clipboard copy failed — select and copy manually.");
+    }
+  }
+
+  const keyPoints = Array.isArray(brief?.result.key_points)
+    ? (brief?.result.key_points as string[])
+    : [];
+
   return (
     <section className="panel wide">
       <p className="eyebrow">Capture</p>
       <h1>Leads</h1>
       <p className="muted">
-        Create leads and filter by status or search. Assignment and AI briefs are
-        later milestones.
+        Create leads, filter by status, then generate an AI lead brief or a
+        draft-only follow-up (never auto-sent).
       </p>
       {error ? <p className="error">{error}</p> : null}
 
@@ -82,45 +151,133 @@ export default function LeadsPage() {
         <button type="submit">Create lead</button>
       </form>
 
-      <div className="toolbar">
-        <input
-          className="search"
-          placeholder="Search leads…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <span className="muted">{total} matches</span>
-      </div>
+      <div className="directory-layout">
+        <div>
+          <div className="toolbar">
+            <input
+              className="search"
+              placeholder="Search leads…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <span className="muted">{total} matches</span>
+          </div>
 
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Status</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {leads.map((lead) => (
-              <tr key={lead.id}>
-                <td>{lead.title}</td>
-                <td>
-                  <span className="badge">{lead.status}</span>
-                </td>
-                <td>{lead.notes ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Status</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leads.map((lead) => (
+                  <tr
+                    key={lead.id}
+                    className={selected?.id === lead.id ? "selected" : undefined}
+                    onClick={() => selectLead(lead)}
+                  >
+                    <td>{lead.title}</td>
+                    <td>
+                      <span className="badge">{lead.status}</span>
+                    </td>
+                    <td>{lead.notes ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="timeline-panel">
+          <h2>AI assist</h2>
+          {selected ? (
+            <>
+              <p className="muted">
+                Selected: <strong>{selected.title}</strong>
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={busy === "brief"}
+                  onClick={runBrief}
+                >
+                  {busy === "brief" ? "Summarizing…" : "Lead brief"}
+                </button>
+              </div>
+              {brief ? (
+                <div className="ai-block">
+                  <p className="ai-label">AI lead brief</p>
+                  <p>{String(brief.result.summary ?? "")}</p>
+                  {keyPoints.length ? (
+                    <ul>
+                      {keyPoints.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <p className="muted">{brief.explanation}</p>
+                </div>
+              ) : null}
+
+              <div className="inline-form">
+                <h3>Follow-up draft</h3>
+                <label>
+                  Objective
+                  <input
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy === "draft"}
+                  onClick={runDraft}
+                >
+                  {busy === "draft" ? "Drafting…" : "Draft message"}
+                </button>
+              </div>
+              {draft ? (
+                <div className="ai-block">
+                  <p className="ai-label">Draft only — never auto-sent</p>
+                  <label>
+                    Subject
+                    <input
+                      value={draftSubject}
+                      onChange={(e) => setDraftSubject(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Body
+                    <textarea
+                      rows={6}
+                      value={draftBody}
+                      onChange={(e) => setDraftBody(e.target.value)}
+                    />
+                  </label>
+                  <div className="actions">
+                    <button type="button" className="ghost" onClick={copyDraft}>
+                      {copied ? "Copied" : "Copy draft"}
+                    </button>
+                  </div>
+                  <p className="muted">{draft.explanation}</p>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="muted">Select a lead to generate a brief or draft.</p>
+          )}
+        </div>
       </div>
     </section>
   );

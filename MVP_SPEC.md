@@ -1,6 +1,6 @@
 # Sales CRM — MVP Specification
 
-Portfolio MVP for Product 2 (Sales CRM). **Milestone 2** delivers core CRM CRUD, pipeline Kanban, activity timeline, and web primary workflow. AI Inbox and mobile polish remain backlog.
+Portfolio MVP for Product 2 (Sales CRM). **Milestone 3** delivers AI lead brief, follow-up drafts, and the Next-best-action Inbox differentiator. Mobile polish remains backlog (M4).
 
 ## Purpose
 
@@ -30,7 +30,7 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | PipelineStage | New, Qualified, Proposal, Negotiation, Won, Lost | Seeded; board columns |
 | Activity | Calls, meetings, emails logged, notes | Create + chronological timeline |
 | Task | Due date, priority, completion, assignment | Full CRUD + today filter |
-| Tag | Lead/contact labeling | Model + seed (M3+ polish) |
+| Tag | Lead/contact labeling | Model + seed (M4 polish) |
 | LeadSource | Capture attribution | Model + seed |
 | AuditEvent | Approvals and important mutations | Stage-change audit events |
 
@@ -50,25 +50,26 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | `/activities` | Create + chronological list (timeline) |
 | `/tasks` | CRUD + `/today` |
 | `/reports/sales` | Coming Soon stub |
-| `/ai/lead-brief` | Stub via AIProvider (M3) |
-| `/ai/follow-up-draft` | Stub via AIProvider (M3) |
-| `/ai/next-actions` | Stub via AIProvider (M3) |
+| `/ai/lead-brief` | Auth + authorized notes/activity summary via AIProvider |
+| `/ai/follow-up-draft` | Auth + draft-only message (never auto-sent) |
+| `/ai/next-actions` | Rules-first Inbox with explainable reasons |
 
 Shared conventions: REST JSON, UUID PKs, UTC timestamps, decimal monetary values, error shape `{error:{code,message,details}}`, list pagination/search/sort/filters.
 
 AI request baseline: `{input, context_ids, options}`  
 AI response baseline: `{result, explanation, sources:[{type,id,label}], requires_confirmation}`
 
-## Web (M2)
+## Web (M3)
 
-- Dashboard: open pipeline value, open tasks, won total (Next-action Inbox still Soon)
+- Dashboard: open pipeline value, open tasks, won total, next-action count
 - Contact/company directory with create forms and searchable list
-- Lead capture with status filter
+- Lead capture with status filter + **lead brief** + **follow-up draft** (edit/copy)
 - Deal create + pipeline Kanban stage updates (confirm Won/Lost)
 - Activity timeline on contact (chronological); add note
 - Tasks create/complete
+- **Next-best-action Inbox** with reasons + create-task action
 
-Deferred from M2 polish: duplicate merge UI, CSV import/export, saved views.
+Deferred: duplicate merge UI, CSV import/export, saved views.
 
 ## Mobile baseline (planned — M4; can wait)
 
@@ -80,13 +81,13 @@ Deferred from M2 polish: duplicate merge UI, CSV import/export, saved views.
 - Offline lead/note drafts with sync state
 - In-app reminders without paid push
 
-## AI features (planned — M3)
+## AI features (M3)
 
 | Feature | Behavior |
 |---------|----------|
 | Lead brief | Summarize authorized notes and recent activity |
 | Follow-up assistant | Draft tailored message; user edits/copies; never auto-sends |
-| Stale-deal assistant | Flag inactivity; propose next step |
+| Stale-deal assistant | Flag inactivity inside Next-best-action Inbox with proposed next step |
 | Next-best-action Inbox | Prioritize overdue tasks, stale deals, leads without next step; show why; support task creation |
 
 Rules: backend-only model calls; typed I/O; validate output; label AI content; human approval before business-changing actions; DemoAIProvider when Ollama unavailable.
@@ -109,19 +110,19 @@ Each item must show an **explainable reason** and offer a **create task** action
 | 2 | Stage changes update pipeline totals | **Met (M2)** |
 | 3 | Activity timeline is chronological | **Met (M2)** |
 | 4 | Duplicate suggestion can be reviewed/merged | Deferred (UI polish) |
-| 5 | Follow-up is draft only (never auto-sent) | Stub only (M3) |
-| 6 | Next-action item has explainable reason + task action | Stub only (M3) |
+| 5 | Follow-up is draft only (never auto-sent) | **Met (M3)** |
+| 6 | Next-action item has explainable reason + task action | **Met (M3)** |
 | 7 | Local setup: Docker Postgres + migrations + seed + health + demo login | **Met (M1)** |
-| 8 | Org-scoped auth enforced server-side | **Met (M1/M2)** |
+| 8 | Org-scoped auth enforced server-side | **Met (M1–M3)** |
 | 9 | No paid APIs required | **Met** |
 
 ## Seed targets
 
-25 contacts, 10 companies, 15 leads, 12 deals across stages, 30 activities/tasks. Fictional data only. Demo org with Admin, Sales Manager, and Sales Rep. Isolation tenant for cross-org tests.
+25 contacts, 10 companies, 15 leads, 12 deals across stages, 30 activities/tasks. Fictional data only. Demo org with Admin, Sales Manager, and Sales Rep. Isolation tenant for cross-org tests. Includes overdue tasks and backdated open deals for Inbox demos.
 
 ## Backlog by milestone
 
-### Milestone 2 — Core CRM — **Done (primary slice)**
+### Milestone 2 — Core CRM — **Done**
 
 - Full CRUD for contacts, companies, leads, deals, activities, tasks
 - Pipeline Kanban and Won/Lost confirmation
@@ -130,11 +131,13 @@ Each item must show an **explainable reason** and offer a **create task** action
 - Web primary workflow end-to-end
 - Deferred: duplicate detection review/merge UI polish, CSV
 
-### Milestone 3 — AI + differentiator
+### Milestone 3 — AI + differentiator — **Done**
 
-- Ollama live inference wiring behind AIProvider
-- Lead brief, follow-up draft, stale-deal assistant
-- Next-best-action Inbox with explainable reasons
+- AIProvider + DemoAIProvider + optional Ollama adapter (fallback when unreachable)
+- Lead brief, follow-up draft (draft-only)
+- Next-best-action Inbox with explainable reasons + create-task from item
+- Web UI for brief, draft, and Inbox
+- Tests for demo AI, prioritization reasons, and AI auth
 
 ### Milestone 4 — Polish + mobile
 
@@ -148,4 +151,4 @@ Each item must show an **explainable reason** and offer a **create task** action
 - Single-product folder under `products/sales-crm/`; no cross-product coupling
 - Free stack only; Ollama optional
 - Vertical slice first when implementing features; backlog stays visible
-- Mobile run can wait past M2
+- Mobile run can wait past M3
