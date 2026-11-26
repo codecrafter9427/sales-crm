@@ -7,15 +7,18 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1 import api_router
 from app.core.config import get_settings
-from app.core.errors import error_body
+from app.core.errors import ApiError, error_body
 from app.schemas.common import HealthResponse
 
 settings = get_settings()
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0-skeleton",
-    description="Sales CRM portfolio MVP skeleton — CRM features Coming Soon.",
+    version="0.1.0-m1",
+    description=(
+        "Sales CRM portfolio MVP — Milestone 1: "
+        "env/db/migrations/auth/seed/health. Full CRM workflows Coming Soon."
+    ),
 )
 
 app.add_middleware(
@@ -42,12 +45,22 @@ async def validation_exception_handler(
     )
 
 
+@app.exception_handler(ApiError)
+async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
+    # ApiError.detail is already {error:{code,message,details}}
+    body = exc.detail if isinstance(exc.detail, dict) else error_body(
+        code="error",
+        message=str(exc.detail),
+    )
+    return JSONResponse(status_code=exc.status_code, content=body)
+
+
 @app.get("/health", response_model=HealthResponse, tags=["health"])
 def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         service="sales-crm",
-        version="0.1.0-skeleton",
+        version="0.1.0-m1",
     )
 
 

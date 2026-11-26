@@ -33,8 +33,8 @@ export default function LoginPage() {
         <p className="eyebrow">Sales CRM</p>
         <h1>Demo login</h1>
         <p className="muted">
-          Placeholder auth only. Use the documented demo credentials. CRM
-          features beyond this shell are Coming Soon.
+          Demo JWT login against seeded users. Use documented credentials.
+          Most CRM workflows are Coming Soon (Milestone 2).
         </p>
         <form onSubmit={onSubmit}>
           <label>

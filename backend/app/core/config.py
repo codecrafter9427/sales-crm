@@ -6,8 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    # Prefer backend/.env, then product-root ../.env (from Setup docs)
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -27,7 +28,7 @@ class Settings(BaseSettings):
 
     demo_user_email: str = "demo@salescrm.local"
     demo_user_password: str = "demo"
-    secret_key: str = "change-me-local-dev-only"
+    secret_key: str = "change-me-local-dev-only-use-32plus-chars"
     access_token_expire_minutes: int = 60
 
     ai_provider: str = "demo"

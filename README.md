@@ -2,7 +2,7 @@
 
 Lightweight CRM for small service businesses and B2B teams to manage contacts, companies, leads, deals, and follow-ups.
 
-This repository folder is a **portfolio MVP skeleton**. Core CRM workflows, OCR, offline sync, and real AI pipelines are intentionally stubbed or marked Coming Soon.
+**Milestone 1 complete:** Docker Postgres, SQLAlchemy models, Alembic migrations, demo JWT auth with org scoping, seed data, `/health`, and auth/tenant smoke tests. Full CRM workflows (Kanban, merge, AI briefs) are deferred to later milestones.
 
 ## Purpose
 
@@ -18,9 +18,9 @@ This repository folder is a **portfolio MVP skeleton**. Core CRM workflows, OCR,
 | Web | Next.js + TypeScript |
 | Backend | FastAPI + Pydantic + SQLAlchemy + Alembic |
 | Database | PostgreSQL (UUID primary keys) |
-| Mobile | Flutter |
-| AI | `AIProvider` interface + deterministic `DemoAIProvider`; optional local Ollama adapter stub |
-| Auth | Demo login placeholder only |
+| Mobile | Flutter (optional for M1) |
+| AI | `AIProvider` + deterministic `DemoAIProvider`; optional Ollama adapter stub |
+| Auth | Demo JWT against seeded users; org claim enforced server-side |
 
 ## Project layout
 
@@ -30,7 +30,7 @@ products/sales-crm/
   MVP_SPEC.md
   .env.example
   docker-compose.yml
-  backend/          # FastAPI API skeleton
+  backend/          # FastAPI API
   web/              # Next.js app shell
   mobile/           # Flutter shell
 ```
@@ -39,8 +39,8 @@ products/sales-crm/
 
 - Docker Desktop (for PostgreSQL)
 - Python 3.11+
-- Node.js 20+
-- Flutter SDK (for mobile shell)
+- Node.js 20+ (web shell)
+- Flutter SDK (mobile — can wait until later milestones)
 
 ## Setup
 
@@ -59,7 +59,7 @@ Edit `.env` if needed. Values are local placeholders only.
 docker compose up -d
 ```
 
-Starts PostgreSQL only on port `5433` (mapped from container `5432`).
+Starts PostgreSQL on host port `5433` (container `5432`). Healthcheck waits until ready.
 
 ### 3. Backend
 
@@ -73,14 +73,16 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
+alembic upgrade head
+python -m scripts.seed
 uvicorn app.main:app --reload --port 8002
 ```
 
 - Health: `GET http://localhost:8002/health`
 - API prefix: `/api/v1`
 - OpenAPI: `http://localhost:8002/docs`
-
-Migrations and seed scripts are placeholders (Milestone 1). Do not expect full schema or seed data yet.
+- Auth: `POST /api/v1/auth/demo-login`, `GET /api/v1/auth/me`
+- Org-scoped contacts list: `GET /api/v1/contacts` (Bearer required)
 
 ### 4. Web
 
@@ -90,9 +92,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3002`. Demo login is a client-side placeholder. CRM routes (contacts, leads, deals, pipeline, tasks) are marked **Coming Soon**.
+Open `http://localhost:3002`. Sign in with demo credentials. Most CRM routes remain **Coming Soon** until Milestone 2.
 
 ### 5. Mobile
+
+Optional for Milestone 1. Flutter shell shows Today’s tasks / pipeline stubs only.
 
 ```bash
 cd mobile
@@ -100,38 +104,52 @@ flutter pub get
 flutter run
 ```
 
-Shows Today’s tasks and pipeline summary stubs only.
-
 ## AI setup
 
 1. Default: `AI_PROVIDER=demo` uses `DemoAIProvider` (deterministic stubs, no network).
 2. Optional local Ollama: install [Ollama](https://ollama.com), pull a free open model (e.g. `ollama pull llama3.2`), set `AI_PROVIDER=ollama` and `OLLAMA_BASE_URL` / `OLLAMA_MODEL` in `.env`.
 3. Backend-only model calls; typed schemas; no paid LLM APIs.
-4. AI endpoints under `/api/v1/ai/*` return stub responses until Milestone 3.
+4. AI endpoints under `/api/v1/ai/*` remain stubs until Milestone 3.
 
-## Demo credentials (placeholder)
+## Demo credentials
 
-| Field | Value |
-|-------|--------|
-| Email | `demo@salescrm.local` |
-| Password | `demo` |
+All passwords: `demo`
 
-Not wired to real session/JWT yet.
+| Email | Role | Notes |
+|-------|------|--------|
+| `demo@salescrm.local` | Admin | Primary demo org (Acme Field Services) |
+| `manager@salescrm.local` | Sales Manager | Same org |
+| `rep@salescrm.local` | Sales Rep | Same org |
+| `other@salescrm.local` | Admin | Isolation tenant only — for tenant tests |
+
+Seed includes (primary org): 25 contacts, 10 companies, 15 leads, 12 deals across 6 stages, 18 activities + 12 tasks (30 combined). Fictional data only.
+
+## Tests
+
+```bash
+cd backend
+# DB must be up, migrated, and seeded
+pytest -q
+```
+
+Smoke coverage: `/health`, invalid login, multi-role login, contacts auth required, org-scoped lists, cross-tenant contact get → 404.
 
 ## Milestones
 
-1. **Scaffold** — repo, env, Docker Postgres, health, demo login shell, Coming Soon routes *(current)*
-2. **Core CRM** — migrations, seed, contacts/companies/leads/deals/tasks CRUD, pipeline Kanban
-3. **AI + differentiator** — Ollama/demo providers, lead brief, follow-up draft, Next-best-action Inbox
-4. **Polish** — mobile OCR stub path, offline drafts, tests, README demo recording
+| # | Focus | Status |
+|---|--------|--------|
+| **M1** | Env, Docker Postgres, models, Alembic, demo JWT + ≥2 roles, org scoping, seed, `/health`, auth/tenant smoke tests, README | **Done** |
+| **M2** | Contacts/companies/leads/deals/tasks CRUD, pipeline Kanban + Won/Lost confirm, activity timeline, duplicate review/merge, web primary workflow | Backlog |
+| **M3** | Ollama + DemoAIProvider wiring, lead brief, follow-up draft, Next-best-action Inbox differentiator | Backlog |
+| **M4** | Flutter OCR path, offline drafts, reports/CSV polish, E2E demo recording, lint/type gates | Backlog |
 
 ## Known limitations
 
-- No real authentication, tenant enforcement, or seed data yet
-- CRM entity APIs return Coming Soon stubs
-- AI providers do not call models except via future Ollama wiring
-- Mobile has no offline sync, OCR, or push reminders
-- Duplicate detection, CSV import/export, and reports are backlog
-- Prototype security only — not production-ready
+- Prototype JWT demo auth only — not production security
+- Contact create/update and other CRM mutations are Coming Soon (M2)
+- Pipeline Kanban, duplicate merge, CSV, reports not implemented
+- AI providers do not call live models except via future Ollama wiring (M3)
+- Mobile has no offline sync, OCR, or push reminders (M4)
+- No fake functional buttons — unimplemented UI marked Coming Soon
 
 See [MVP_SPEC.md](./MVP_SPEC.md) for roles, entities, API groups, acceptance criteria, and backlog.
