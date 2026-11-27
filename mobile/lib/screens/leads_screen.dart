@@ -93,7 +93,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
             title: 'Leads',
             message:
                 'Create a lead against the shared API so it appears on web. '
-                'Full contact/deal edit and OCR remain Coming Soon.',
+                'Business card OCR and contact profile edit remain Coming Soon.',
           ),
           const SizedBox(height: 12),
           TextField(

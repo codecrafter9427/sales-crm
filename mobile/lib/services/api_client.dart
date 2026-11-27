@@ -113,6 +113,133 @@ class ApiClient {
         .cast<Map<String, dynamic>>();
   }
 
+  Future<List<Map<String, dynamic>>> listDeals({int pageSize = 50}) async {
+    final res = await http.get(
+      _uri('/api/v1/deals', {'page_size': '$pageSize'}),
+      headers: _headers,
+    );
+    final body = _decode(res);
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(body, res.statusCode));
+    }
+    return (body['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> getDeal(String dealId) async {
+    final res = await http.get(
+      _uri('/api/v1/deals/$dealId'),
+      headers: _headers,
+    );
+    final body = _decode(res);
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(body, res.statusCode));
+    }
+    return body;
+  }
+
+  Future<Map<String, dynamic>> updateDealStage({
+    required String dealId,
+    required String stageId,
+    bool confirmWonLost = false,
+    String? wonReason,
+    String? lostReason,
+  }) async {
+    final res = await http.patch(
+      _uri('/api/v1/deals/$dealId/stage'),
+      headers: _headers,
+      body: jsonEncode({
+        'stage_id': stageId,
+        'confirm_won_lost': confirmWonLost,
+        if (wonReason != null && wonReason.isNotEmpty) 'won_reason': wonReason,
+        if (lostReason != null && lostReason.isNotEmpty)
+          'lost_reason': lostReason,
+      }),
+    );
+    final body = _decode(res);
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(body, res.statusCode));
+    }
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> listActivities({
+    String? dealId,
+    bool chronological = true,
+  }) async {
+    final res = await http.get(
+      _uri('/api/v1/activities', {
+        if (dealId != null) 'deal_id': dealId,
+        'chronological': '$chronological',
+        'page_size': '50',
+      }),
+      headers: _headers,
+    );
+    final body = _decode(res);
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(body, res.statusCode));
+    }
+    return (body['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> createActivity({
+    required String activityType,
+    required String subject,
+    String? body,
+    String? dealId,
+    String? leadId,
+    String? contactId,
+  }) async {
+    final res = await http.post(
+      _uri('/api/v1/activities'),
+      headers: _headers,
+      body: jsonEncode({
+        'activity_type': activityType,
+        'subject': subject,
+        if (body != null && body.isNotEmpty) 'body': body,
+        if (dealId != null) 'deal_id': dealId,
+        if (leadId != null) 'lead_id': leadId,
+        if (contactId != null) 'contact_id': contactId,
+      }),
+    );
+    final decoded = _decode(res);
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(decoded, res.statusCode));
+    }
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> createTask({
+    required String title,
+    String? description,
+    String? dueAt,
+    String priority = 'medium',
+    String? dealId,
+    String? leadId,
+    String? contactId,
+  }) async {
+    final res = await http.post(
+      _uri('/api/v1/tasks'),
+      headers: _headers,
+      body: jsonEncode({
+        'title': title,
+        'priority': priority,
+        if (description != null && description.isNotEmpty)
+          'description': description,
+        if (dueAt != null) 'due_at': dueAt,
+        if (dealId != null) 'deal_id': dealId,
+        if (leadId != null) 'lead_id': leadId,
+        if (contactId != null) 'contact_id': contactId,
+      }),
+    );
+    final decoded = _decode(res);
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(decoded, res.statusCode));
+    }
+    return decoded;
+  }
+
   Map<String, dynamic> _decode(http.Response res) {
     if (res.body.isEmpty) return <String, dynamic>{};
     final decoded = jsonDecode(res.body);

@@ -1,5 +1,5 @@
 name: sales_crm_mobile
-description: Sales CRM Flutter shell — today's tasks and pipeline summary stubs.
+description: Sales CRM Flutter app — tasks, pipeline deal workflow, and leads.
 publish_to: "none"
 version: 0.1.0+1
 

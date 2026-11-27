@@ -1,6 +1,6 @@
 # Sales CRM — MVP Specification
 
-Portfolio MVP for Product 2 (Sales CRM). **Milestone 4** delivers UX polish, duplicate review/merge, CSV import/export, sales reports, DEMO checklist, and Flutter API-backed screens.
+Portfolio MVP for Product 2 (Sales CRM). **Milestone 5** delivers the Flutter mobile deal workflow: stage updates (with Won/Lost confirm), activity logging, and follow-up task creation against existing APIs — no web required for that path.
 
 ## Purpose
 
@@ -78,15 +78,19 @@ AI response baseline: `{result, explanation, sources:[{type,id,label}], requires
 
 Deferred / backlog: saved views, OCR, offline drafts, richer source/won-lost reason charts.
 
-## Mobile (M4)
+## Mobile (M5)
 
-- Today’s open tasks from API
-- Pipeline board summary from API
+- Today’s open tasks from API (includes follow-ups created from deals)
+- Interactive pipeline board: stage counts/totals + deals; tap deal → detail
+- **Deal detail workflow (no web required):**
+  - Change stage (`PATCH /deals/{id}/stage`); Won/Lost confirmation dialog
+  - Record activity (`POST /activities` with `deal_id`)
+  - Create follow-up task (`POST /tasks` with `deal_id`); visible on Today after tab refresh
 - Create/list leads against shared API (appears on web)
 - Demo login against seeded Admin
 - Flutter SDK documented as required for device run; missing SDK does not block web/API demos
 
-Still Coming Soon: business card OCR, offline drafts/sync, in-app reminders, deal stage update from mobile.
+Still Coming Soon (M6 / backlog): business card OCR, offline drafts/sync, in-app reminders, contact/company profile edit.
 
 ## AI features (M3)
 
@@ -114,16 +118,17 @@ Each item must show an **explainable reason** and offer a **create task** action
 | # | Criterion | Status |
 |---|-----------|--------|
 | 1 | Mobile-created lead appears on web | **Met (M4)** when Flutter + API running |
-| 2 | Stage changes update pipeline totals | **Met (M2)** |
-| 3 | Activity timeline is chronological | **Met (M2)** |
+| 2 | Stage changes update pipeline totals | **Met (M2)**; **mobile (M5)** reloads board after stage change |
+| 3 | Activity timeline is chronological | **Met (M2)**; deal timeline on mobile **Met (M5)** |
 | 4 | Duplicate suggestion can be reviewed/merged | **Met (M4)** |
 | 5 | Follow-up is draft only (never auto-sent) | **Met (M3)** |
 | 6 | Next-action item has explainable reason + task action | **Met (M3)** |
 | 7 | Local setup: Docker Postgres + migrations + seed + health + demo login | **Met (M1)** |
-| 8 | Org-scoped auth enforced server-side | **Met (M1–M4)** |
+| 8 | Org-scoped auth enforced server-side | **Met (M1–M5)** |
 | 9 | No paid APIs required | **Met** |
 | 10 | CSV import/export for contacts or leads | **Met (M4)** |
 | 11 | Basic sales reports (stage / by owner) | **Met (M4)** |
+| 12 | Mobile deal stage + activity + follow-up without web | **Met (M5)** when Flutter + API running |
 
 ## Seed targets
 
@@ -135,15 +140,16 @@ Each item must show an **explainable reason** and offer a **create task** action
 
 ### Milestone 3 — AI + differentiator — **Done**
 
-### Milestone 4 — Polish + mobile — **Done**
+### Milestone 4 — Polish + mobile shell — **Done**
 
-- UX loading/error/empty polish; Won/Lost confirm tightened
-- Duplicate detection by email/phone; review/merge never auto-deletes
-- CSV import/export; sales reports (stage conversion, pipeline by owner)
-- Flutter API screens + SDK requirement docs
-- pytest expansion; web typecheck/lint; DEMO.md
+### Milestone 5 — Mobile deal workflow — **Done**
 
-### Remaining backlog (post-M4)
+- Flutter Pipeline → deal detail: stage picker, Won/Lost confirm, activity form, follow-up task
+- ApiClient: deals/stage, activities, tasks
+- Board/Today refresh after mutations; widget tests + backend M5 contract test
+- Docs/DEMO updated; OCR/offline/reminders still Coming Soon
+
+### Remaining backlog (post-M5)
 
 - Saved views
 - Business card OCR + offline drafts + in-app reminders
@@ -155,3 +161,4 @@ Each item must show an **explainable reason** and offer a **create task** action
 - Single-product folder under `products/sales-crm/`; no cross-product coupling
 - Free stack only; Ollama optional
 - Flutter missing must not block web/API milestone acceptance
+- M5 adds no DB migration — reuses existing deal/activity/task APIs

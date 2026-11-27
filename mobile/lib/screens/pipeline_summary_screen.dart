@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
-import '../widgets/stub_banner.dart';
+import 'deal_detail_screen.dart';
 
 class PipelineSummaryScreen extends StatefulWidget {
   const PipelineSummaryScreen({super.key, required this.api});
@@ -16,6 +16,8 @@ class _PipelineSummaryScreenState extends State<PipelineSummaryScreen> {
   bool _loading = true;
   String? _error;
   String _openValue = '—';
+  String _wonTotal = '—';
+  String _lostTotal = '—';
   List<Map<String, dynamic>> _stages = const [];
 
   @override
@@ -39,6 +41,8 @@ class _PipelineSummaryScreenState extends State<PipelineSummaryScreen> {
         setState(() {
           _stages = const [];
           _openValue = '\$0';
+          _wonTotal = '\$0';
+          _lostTotal = '\$0';
           _loading = false;
         });
         return;
@@ -50,8 +54,9 @@ class _PipelineSummaryScreenState extends State<PipelineSummaryScreen> {
       if (!mounted) return;
       setState(() {
         _stages = stages;
-        _openValue =
-            '\$${board['open_pipeline_value'] ?? '0'}';
+        _openValue = '\$${board['open_pipeline_value'] ?? '0'}';
+        _wonTotal = '\$${board['won_total'] ?? '0'}';
+        _lostTotal = '\$${board['lost_total'] ?? '0'}';
         _loading = false;
       });
     } catch (err) {
@@ -63,6 +68,20 @@ class _PipelineSummaryScreenState extends State<PipelineSummaryScreen> {
     }
   }
 
+  Future<void> _openDeal(Map<String, dynamic> deal) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DealDetailScreen(
+          api: widget.api,
+          deal: deal,
+          stages: _stages,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -70,11 +89,15 @@ class _PipelineSummaryScreenState extends State<PipelineSummaryScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const StubBanner(
-            title: 'Pipeline summary',
-            message:
-                'Live stage counts from /pipelines/{id}/board. Stage updates '
-                'and business-card OCR remain Coming Soon.',
+          Text(
+            'Pipeline',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tap a deal to update stage, log activity, or create a follow-up. '
+            'Won/Lost requires confirmation.',
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
           Text(
@@ -85,21 +108,49 @@ class _PipelineSummaryScreenState extends State<PipelineSummaryScreen> {
             _openValue,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
+          const SizedBox(height: 4),
+          Text('Won $_wonTotal · Lost $_lostTotal'),
           const SizedBox(height: 16),
           if (_loading) const Center(child: CircularProgressIndicator()),
           if (_error != null)
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           if (!_loading && _error == null && _stages.isEmpty)
             const Text('No pipeline stages loaded.'),
-          ..._stages.map(
-            (stage) => Card(
-              child: ListTile(
-                title: Text(stage['stage_name']?.toString() ?? 'Stage'),
-                trailing: Text('${stage['deal_count'] ?? 0} deals'),
-                subtitle: Text('\$${stage['total_amount'] ?? '0'}'),
+          ..._stages.expand((stage) {
+            final deals = (stage['deals'] as List<dynamic>? ?? [])
+                .cast<Map<String, dynamic>>();
+            return [
+              Card(
+                child: ListTile(
+                  title: Text(stage['stage_name']?.toString() ?? 'Stage'),
+                  trailing: Text('${stage['deal_count'] ?? 0} deals'),
+                  subtitle: Text('\$${stage['total_amount'] ?? '0'}'),
+                ),
               ),
-            ),
-          ),
+              ...deals.map(
+                (deal) => Padding(
+                  padding: const EdgeInsets.only(left: 8, bottom: 4),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    title: Text(deal['name']?.toString() ?? 'Deal'),
+                    subtitle: Text(
+                      '${deal['currency'] ?? 'USD'} ${deal['amount'] ?? '0'}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openDeal(deal),
+                  ),
+                ),
+              ),
+            ];
+          }),
         ],
       ),
     );

@@ -57,8 +57,9 @@ class _TodayTasksScreenState extends State<TodayTasksScreen> {
           const StubBanner(
             title: "Today's tasks",
             message:
-                'Live open tasks from the API when reachable. Offline drafts, '
-                'OCR, and push reminders remain Coming Soon.',
+                'Live open tasks from the API, including follow-ups created '
+                'from a deal. Offline drafts and in-app reminders remain '
+                'Coming Soon.',
           ),
           const SizedBox(height: 12),
           if (_loading) const Center(child: CircularProgressIndicator()),

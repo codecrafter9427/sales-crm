@@ -1,4 +1,4 @@
-# Sales CRM — Milestone 4 demo checklist
+# Sales CRM — Milestone 5 demo checklist
 
 Scripted walkthrough for reviewers. Use fictional demo data only.
 
@@ -17,7 +17,7 @@ python -m scripts.seed
 uvicorn app.main:app --reload --port 8002
 ```
 
-5. Web:
+5. Web (optional for M5 mobile deal workflow):
 
 ```bash
 cd web
@@ -27,7 +27,7 @@ npm run dev
 
 6. Open `http://localhost:3002` — sign in as `demo@salescrm.local` / `demo`.
 
-Optional Flutter (SDK required on machine; skip if missing): see `mobile/README.md`.
+Flutter (SDK required on machine; skip device steps if missing): see `mobile/README.md`.
 
 ---
 
@@ -60,7 +60,7 @@ Optional Flutter (SDK required on machine; skip if missing): see `mobile/README.
 - [ ] **Draft message** → edit/copy; nothing is emailed
 - [ ] Export / import leads CSV works
 
-### E. Pipeline Won/Lost confirmation
+### E. Pipeline Won/Lost confirmation (web)
 
 - [ ] Pipeline board shows stage columns and totals
 - [ ] Move a deal to a mid stage without modal
@@ -72,23 +72,31 @@ Optional Flutter (SDK required on machine; skip if missing): see `mobile/README.
 - [ ] Reports page shows stage conversion table (counts, amounts, share %)
 - [ ] Pipeline by owner table shows open / won / lost per owner
 
-### G. Mobile (optional if Flutter installed)
+### G. Mobile deal workflow (M5 — Flutter + API only; no web required)
 
 - [ ] App signs in as demo user against API
 - [ ] Today tab shows live open tasks
-- [ ] Pipeline tab shows live stage counts
-- [ ] Leads tab: create lead → appears on web Leads within refresh
+- [ ] Pipeline tab lists stages **and deals**; open pipeline / won / lost totals visible
+- [ ] Tap a deal → detail screen with stage picker, activity form, follow-up form
+- [ ] Change stage to a mid stage → success notice; board counts update after back/refresh
+- [ ] Move to **Won** or **Lost** → confirmation dialog required; cancel leaves stage unchanged
+- [ ] Log an activity (e.g. call/note) → appears on the deal activity timeline
+- [ ] Create follow-up task → notice mentions Today; switch to Today tab and see the new open task
+- [ ] Leads tab: create lead → appears on web Leads within refresh (optional web check)
 
 ### H. Quality gates
 
 ```bash
 cd backend && pytest -q
 cd web && npm run typecheck && npm run lint
+# optional if Flutter SDK installed:
+cd mobile && flutter test
 ```
 
-- [ ] pytest green
+- [ ] pytest green (includes M5 deal workflow contract)
 - [ ] typecheck green
 - [ ] lint green (or only documented Next eslint config warnings)
+- [ ] `flutter test` green when SDK is available
 
 ---
 
@@ -96,5 +104,5 @@ cd web && npm run typecheck && npm run lint
 
 - Saved views not implemented
 - Source conversion / won-lost reason deep reports not separate charts
-- Flutter OCR, offline drafts, and in-app reminders remain Coming Soon
+- Flutter OCR, offline drafts, and in-app reminders remain Coming Soon (M6)
 - No paid email sending or paid LLM required

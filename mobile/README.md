@@ -1,6 +1,6 @@
 # Sales CRM Mobile (Flutter)
 
-Live-against-API shell for **Milestone 4**: today’s open tasks, pipeline board summary, and lead create/list. Shares the same FastAPI backend as the web app.
+API-backed Flutter app for **Milestone 5**: today’s open tasks, interactive pipeline deal workflow (stage update, activity, follow-up task), and lead create/list. Shares the same FastAPI backend as the web app.
 
 ## Flutter SDK requirement
 
@@ -26,16 +26,25 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8002
 
 Demo login is automatic (`demo@salescrm.local` / `demo`) when the API is reachable.
 
-## What works
+## What works (M5)
 
-- Open tasks from `GET /api/v1/tasks`
-- Pipeline stage counts from `GET /api/v1/pipelines/{id}/board`
+- Open tasks from `GET /api/v1/tasks` (Today tab refreshes when you return to it)
+- Pipeline board from `GET /api/v1/pipelines/{id}/board` with deals listed per stage
+- **Deal detail:** change stage via `PATCH /api/v1/deals/{id}/stage` (Won/Lost confirmation required)
+- **Record activity** on a deal via `POST /api/v1/activities`
+- **Create follow-up task** on a deal via `POST /api/v1/tasks` (appears under Today)
 - Create lead via `POST /api/v1/leads` (appears on web)
 
-## Coming Soon
+## Tests
+
+```bash
+cd products/sales-crm/mobile
+flutter test
+```
+
+## Coming Soon (M6 / backlog)
 
 - Contact/company profile edit
-- Deal stage update from mobile
 - Business card camera + free on-device OCR (review before save)
 - Offline lead/note drafts with sync state
 - In-app reminders without paid push
