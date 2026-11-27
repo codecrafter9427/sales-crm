@@ -130,6 +130,12 @@ async function apiFetch<T>(
     headers,
     cache: "no-store",
   });
+  if (res.status === 204) {
+    if (!res.ok) {
+      throw new Error(`Request failed (${res.status})`);
+    }
+    return undefined as T;
+  }
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     throw new Error(body?.error?.message ?? `Request failed (${res.status})`);
@@ -208,11 +214,15 @@ export function createCompany(payload: {
 export function listLeads(params?: {
   search?: string;
   status?: string;
+  source_id?: string;
+  owner_user_id?: string;
   page_size?: number;
 }) {
   const q = new URLSearchParams();
   if (params?.search) q.set("search", params.search);
   if (params?.status) q.set("status", params.status);
+  if (params?.source_id) q.set("source_id", params.source_id);
+  if (params?.owner_user_id) q.set("owner_user_id", params.owner_user_id);
   q.set("page_size", String(params?.page_size ?? 50));
   return apiFetch<Paginated<Lead>>(`/api/v1/leads?${q}`);
 }
@@ -229,9 +239,19 @@ export function createLead(payload: {
   });
 }
 
-export function listDeals(params?: { page_size?: number }) {
+export function listDeals(params?: {
+  page_size?: number;
+  search?: string;
+  pipeline_id?: string;
+  stage_id?: string;
+  owner_user_id?: string;
+}) {
   const q = new URLSearchParams();
   q.set("page_size", String(params?.page_size ?? 50));
+  if (params?.search) q.set("search", params.search);
+  if (params?.pipeline_id) q.set("pipeline_id", params.pipeline_id);
+  if (params?.stage_id) q.set("stage_id", params.stage_id);
+  if (params?.owner_user_id) q.set("owner_user_id", params.owner_user_id);
   return apiFetch<Paginated<Deal>>(`/api/v1/deals?${q}`);
 }
 
@@ -446,15 +466,46 @@ export type PipelineByOwnerRow = {
   lost_amount: string;
 };
 
+export type SourceConversionRow = {
+  source_id: string | null;
+  source_name: string;
+  lead_count: number;
+  by_status: Record<string, number>;
+  converted_count: number;
+  conversion_rate: number;
+};
+
+export type WonLostReasonRow = {
+  outcome: string;
+  reason_key: string;
+  display_reason: string;
+  deal_count: number;
+  total_amount: string;
+};
+
 export type SalesReports = {
   organization_id: string;
   pipeline_id: string | null;
   pipeline_name: string | null;
   stage_conversion: StageConversionRow[];
   pipeline_by_owner: PipelineByOwnerRow[];
+  source_conversion: SourceConversionRow[];
+  won_lost_reasons: WonLostReasonRow[];
   open_pipeline_value: string;
   won_total: string;
   lost_total: string;
+  lead_conversion_rate: number;
+};
+
+export type SavedView = {
+  id: string;
+  organization_id: string;
+  owner_user_id: string;
+  name: string;
+  entity_type: "leads" | "deals" | "contacts" | "tasks" | string;
+  filters: Record<string, unknown>;
+  sort: string | null;
+  is_default: boolean;
 };
 
 export function listContactDuplicates() {
@@ -493,6 +544,44 @@ export function getSalesReports(pipelineId?: string) {
   if (pipelineId) q.set("pipeline_id", pipelineId);
   const suffix = q.toString() ? `?${q}` : "";
   return apiFetch<SalesReports>(`/api/v1/reports/sales${suffix}`);
+}
+
+export async function exportSalesReportCsv(
+  slice: "stage" | "owner" | "source" | "won_lost",
+  pipelineId?: string,
+): Promise<Blob> {
+  const q = new URLSearchParams();
+  q.set("slice", slice);
+  if (pipelineId) q.set("pipeline_id", pipelineId);
+  return downloadCsv(`/api/v1/reports/sales/export.csv?${q}`);
+}
+
+export function listSavedViews(entityType?: string) {
+  const q = new URLSearchParams();
+  if (entityType) q.set("entity_type", entityType);
+  const suffix = q.toString() ? `?${q}` : "";
+  return apiFetch<{ items: SavedView[]; organization_id: string }>(
+    `/api/v1/saved-views${suffix}`,
+  );
+}
+
+export function createSavedView(payload: {
+  name: string;
+  entity_type: string;
+  filters: Record<string, unknown>;
+  sort?: string | null;
+  is_default?: boolean;
+}) {
+  return apiFetch<SavedView>("/api/v1/saved-views", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteSavedView(viewId: string) {
+  return apiFetch<void>(`/api/v1/saved-views/${viewId}`, {
+    method: "DELETE",
+  });
 }
 
 async function downloadCsv(path: string): Promise<Blob> {

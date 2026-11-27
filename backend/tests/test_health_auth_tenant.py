@@ -16,7 +16,7 @@ def test_health(client: TestClient) -> None:
 def test_demo_login_invalid(client: TestClient) -> None:
     res = client.post(
         "/api/v1/auth/demo-login",
-        json={"email": "demo@salescrm.local", "password": "wrong"},
+        json={"email": "demo@salescrm.local", "password": "wrong-password"},
     )
     assert res.status_code == 401
     body = res.json()

@@ -41,3 +41,13 @@ def manager_token(client: TestClient) -> str:
     )
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
+
+
+@pytest.fixture
+def rep_token(client: TestClient) -> str:
+    res = client.post(
+        "/api/v1/auth/demo-login",
+        json={"email": "rep@salescrm.local", "password": "demo"},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["access_token"]

@@ -1,6 +1,6 @@
 # Sales CRM — MVP Specification
 
-Portfolio MVP for Product 2 (Sales CRM). **Milestone 5** delivers the Flutter mobile deal workflow: stage updates (with Won/Lost confirm), activity logging, and follow-up task creation against existing APIs — no web required for that path.
+Portfolio MVP for Product 2 (Sales CRM). **Milestone 6** delivers saved views, lead-source conversion + won/lost reason reporting (deterministic calcs, CSS/SVG charts, CSV), light production hardening, and a read-only Business Insights connector.
 
 ## Purpose
 
@@ -10,9 +10,9 @@ Lightweight CRM for small service businesses and B2B teams to manage contacts, c
 
 | Role | Access |
 |------|--------|
-| Admin | Settings, users, all organization data |
-| Sales Manager | Pipeline, team reports, all sales records |
-| Sales Rep | Assigned records and activities only |
+| Admin | Settings, users, all organization data, connector key mint/revoke |
+| Sales Manager | Pipeline, team reports, all sales records, Insights JWT fallback |
+| Sales Rep | Assigned records and activities only (scoped reports) |
 
 Every business record is organization-scoped. Endpoints enforce tenant authorization server-side (JWT `org_id` claim + DB filter). Sales Rep list/get filters by owner/assignee where applicable.
 
@@ -32,13 +32,16 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | Task | Due date, priority, completion, assignment | Full CRUD + today filter |
 | Tag | Lead/contact labeling | Model + seed |
 | LeadSource | Capture attribution | Model + seed |
-| AuditEvent | Approvals and important mutations | Stage-change + merge audit events |
+| SavedView | Named filter presets per user/entity | M6 CRUD |
+| ConnectorApiKey | Hashed Insights connector secrets | M6 Admin mint/revoke |
+| AuditEvent | Approvals and important mutations | Stage-change, merge, saved views, connector keys |
 
 ## API groups (`/api/v1`)
 
 | Group | Status |
 |-------|--------|
-| `/auth/demo-login` | Demo JWT against seeded users |
+| `/auth/demo-login` | Demo JWT; rate-limited; password min-length (demo password exempt) |
+| `/auth/refresh` | Re-issue access JWT from valid non-expired token |
 | `/auth/me` | Current user + organization |
 | `/contacts` | Org-scoped CRUD |
 | `/contacts/duplicates` | Email/phone duplicate groups |
@@ -53,44 +56,32 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | `/pipelines/{id}/board` | Kanban columns + open/won/lost totals |
 | `/activities` | Create + chronological list (timeline) |
 | `/tasks` | CRUD + `/today` |
-| `/reports/sales` | Stage conversion + pipeline by owner |
+| `/reports/sales` | Stage + by owner + source conversion + won/lost reasons |
+| `/reports/source-conversion` | Lead conversion by source |
+| `/reports/won-lost-reasons` | Aggregated close reasons |
+| `/reports/sales/export.csv` | CSV slices: stage \| owner \| source \| won_lost |
+| `/saved-views` | CRUD filter presets (owner-scoped) |
+| `/settings/connector-keys` | Admin mint/list/revoke Insights keys |
+| `/connectors/insights/v1/*` | Read-only Insights contract |
 | `/ai/lead-brief` | Auth + authorized notes/activity summary via AIProvider |
 | `/ai/follow-up-draft` | Auth + draft-only message (never auto-sent) |
 | `/ai/next-actions` | Rules-first Inbox with explainable reasons |
 
 Shared conventions: REST JSON, UUID PKs, UTC timestamps, decimal monetary values, error shape `{error:{code,message,details}}`, list pagination/search/sort/filters.
 
-AI request baseline: `{input, context_ids, options}`  
-AI response baseline: `{result, explanation, sources:[{type,id,label}], requires_confirmation}`
+## Web (M6)
 
-## Web (M4)
-
-- Dashboard: open pipeline value, open tasks, won total, next-action count
-- Contact/company directory with create forms, searchable list, CSV import/export
-- Duplicate contacts page with explicit merge confirmation
-- Lead capture with status filter, CSV, **lead brief** + **follow-up draft** (edit/copy)
-- Deal create + pipeline Kanban stage updates (confirm Won/Lost)
-- Activity timeline on contact (chronological); add note
-- Tasks create/complete with loading/empty states
-- Sales reports: stage conversion + pipeline by owner
-- **Next-best-action Inbox** with reasons + create-task action
+- Prior M4 surfaces retained (dashboard, directory, duplicates, pipeline, Inbox, tasks)
+- **Reports:** stage share ring + source conversion bars + won/lost reason bars + CSV export
+- **Leads / Deals:** save, apply, delete filter views
 - Shared loading / error / empty messaging on major lists
 
-Deferred / backlog: saved views, OCR, offline drafts, richer source/won-lost reason charts.
+Deferred / backlog: Flutter OCR, offline drafts, in-app reminders, contact/company profile edit on mobile.
 
-## Mobile (M5)
+## Mobile (M5 preserved)
 
-- Today’s open tasks from API (includes follow-ups created from deals)
-- Interactive pipeline board: stage counts/totals + deals; tap deal → detail
-- **Deal detail workflow (no web required):**
-  - Change stage (`PATCH /deals/{id}/stage`); Won/Lost confirmation dialog
-  - Record activity (`POST /activities` with `deal_id`)
-  - Create follow-up task (`POST /tasks` with `deal_id`); visible on Today after tab refresh
-- Create/list leads against shared API (appears on web)
-- Demo login against seeded Admin
-- Flutter SDK documented as required for device run; missing SDK does not block web/API demos
-
-Still Coming Soon (M6 / backlog): business card OCR, offline drafts/sync, in-app reminders, contact/company profile edit.
+- Deal detail workflow (stage, activity, follow-up) unchanged in M6
+- OCR / offline / reminders still Coming Soon
 
 ## AI features (M3)
 
@@ -101,64 +92,54 @@ Still Coming Soon (M6 / backlog): business card OCR, offline drafts/sync, in-app
 | Stale-deal assistant | Flag inactivity inside Next-best-action Inbox with proposed next step |
 | Next-best-action Inbox | Prioritize overdue tasks, stale deals, leads without next step; show why; support task creation |
 
-Rules: backend-only model calls; typed I/O; validate output; label AI content; human approval before business-changing actions; DemoAIProvider when Ollama unavailable.
-
 ## Differentiator — Next-best-action Inbox
 
-Prioritized inbox combining:
-
-1. Overdue tasks
-2. Stale deals (no recent activity)
-3. Leads without a scheduled next step
-
-Each item must show an **explainable reason** and offer a **create task** action. Rules-first ranking with optional AI explanation; never auto-mutate records without confirmation.
+Prioritized inbox combining overdue tasks, stale deals, and leads without a next step. Each item shows an **explainable reason** and a **create task** action.
 
 ## Acceptance criteria
 
 | # | Criterion | Status |
 |---|-----------|--------|
 | 1 | Mobile-created lead appears on web | **Met (M4)** when Flutter + API running |
-| 2 | Stage changes update pipeline totals | **Met (M2)**; **mobile (M5)** reloads board after stage change |
-| 3 | Activity timeline is chronological | **Met (M2)**; deal timeline on mobile **Met (M5)** |
+| 2 | Stage changes update pipeline totals | **Met (M2)**; **mobile (M5)** |
+| 3 | Activity timeline is chronological | **Met (M2/M5)** |
 | 4 | Duplicate suggestion can be reviewed/merged | **Met (M4)** |
 | 5 | Follow-up is draft only (never auto-sent) | **Met (M3)** |
 | 6 | Next-action item has explainable reason + task action | **Met (M3)** |
 | 7 | Local setup: Docker Postgres + migrations + seed + health + demo login | **Met (M1)** |
-| 8 | Org-scoped auth enforced server-side | **Met (M1–M5)** |
+| 8 | Org-scoped auth enforced server-side | **Met (M1–M6)** |
 | 9 | No paid APIs required | **Met** |
 | 10 | CSV import/export for contacts or leads | **Met (M4)** |
 | 11 | Basic sales reports (stage / by owner) | **Met (M4)** |
-| 12 | Mobile deal stage + activity + follow-up without web | **Met (M5)** when Flutter + API running |
+| 12 | Mobile deal stage + activity + follow-up without web | **Met (M5)** |
+| 13 | Saved views for leads/deals | **Met (M6)** |
+| 14 | Source conversion + won/lost reason reports + charts/CSV | **Met (M6)** |
+| 15 | Insights read-only connector + auth documented | **Met (M6)** |
 
 ## Seed targets
 
-25 contacts (+ intentional duplicate email/phone pairs), 10 companies, 15 leads, 12 deals across stages, 30 activities/tasks. Fictional data only. Demo org with Admin, Sales Manager, and Sales Rep. Isolation tenant for cross-org tests. Includes overdue tasks and backdated open deals for Inbox demos.
+25 contacts (+ intentional duplicate email/phone pairs), 10 companies, 15 leads, 12 deals across stages, 30 activities/tasks. Varied won/lost reasons and sample saved views. Fictional data only.
 
 ## Backlog by milestone
 
-### Milestone 2 — Core CRM — **Done**
+### Milestone 2–5 — **Done**
 
-### Milestone 3 — AI + differentiator — **Done**
+### Milestone 6 — Integration & readiness — **Done**
 
-### Milestone 4 — Polish + mobile shell — **Done**
+- Saved views migration + CRUD + web apply
+- Source conversion + won/lost reason reports; `report_calcs`; charts; CSV
+- Hardening: password min length (demo exempt), login rate limit, refresh, audit, BACKUP.md, CI, env production guards, `/health/ready`
+- Insights connector under `/api/v1/connectors/insights/v1/`
 
-### Milestone 5 — Mobile deal workflow — **Done**
+### Remaining backlog (post-M6)
 
-- Flutter Pipeline → deal detail: stage picker, Won/Lost confirm, activity form, follow-up task
-- ApiClient: deals/stage, activities, tasks
-- Board/Today refresh after mutations; widget tests + backend M5 contract test
-- Docs/DEMO updated; OCR/offline/reminders still Coming Soon
-
-### Remaining backlog (post-M5)
-
-- Saved views
 - Business card OCR + offline drafts + in-app reminders
-- Broader source conversion / won-lost reason analytics UI
-- Production-hardening (rate limits, richer audit)
+- Contact/company mobile profile edit
+- Multi-worker distributed rate limiting
 
 ## Assumptions
 
-- Single-product folder under `products/sales-crm/`; no cross-product coupling
+- Single-product folder under `products/sales-crm/`; no cross-product DB coupling
 - Free stack only; Ollama optional
 - Flutter missing must not block web/API milestone acceptance
-- M5 adds no DB migration — reuses existing deal/activity/task APIs
+- Insights consumes HTTP only; source conversion is lead-centric (deals have no `lead_id`)

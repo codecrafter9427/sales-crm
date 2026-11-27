@@ -385,3 +385,57 @@ class AuditEvent(Base, TimestampMixin, OrgScopedMixin):
     action: Mapped[str] = mapped_column(String(80), nullable=False)
     summary: Mapped[str] = mapped_column(String(500), nullable=False)
     details_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class SavedView(Base, TimestampMixin, OrgScopedMixin):
+    """User-owned saved list filters for leads/deals/contacts/tasks."""
+
+    __tablename__ = "saved_views"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "owner_user_id",
+            "entity_type",
+            "name",
+            name="uq_saved_views_org_owner_entity_name",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    filters_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    sort: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class ConnectorApiKey(Base, TimestampMixin, OrgScopedMixin):
+    """Hashed Insights connector keys — raw secret returned once at create."""
+
+    __tablename__ = "connector_api_keys"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    key_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    key_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    scopes: Mapped[str] = mapped_column(
+        String(200), nullable=False, default="insights:read"
+    )
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

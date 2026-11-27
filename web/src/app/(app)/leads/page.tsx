@@ -5,12 +5,16 @@ import { StateMessage } from "@/components/StateMessage";
 import {
   AIResponse,
   Lead,
+  SavedView,
   createLead,
+  createSavedView,
+  deleteSavedView,
   exportLeadsCsv,
   getFollowUpDraft,
   getLeadBrief,
   importLeadsCsv,
   listLeads,
+  listSavedViews,
   triggerBlobDownload,
 } from "@/lib/api";
 
@@ -27,6 +31,9 @@ export default function LeadsPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [views, setViews] = useState<SavedView[]>([]);
+  const [selectedViewId, setSelectedViewId] = useState("");
+  const [viewName, setViewName] = useState("");
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<Lead | null>(null);
@@ -41,6 +48,11 @@ export default function LeadsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const reloadViews = useCallback(async () => {
+    const res = await listSavedViews("leads");
+    setViews(res.items);
+  }, []);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -64,6 +76,58 @@ export default function LeadsPage() {
       setLoading(false);
     });
   }, [reload]);
+
+  useEffect(() => {
+    reloadViews().catch(() => {
+      /* saved views optional if migration pending */
+    });
+  }, [reloadViews]);
+
+  function applyView(viewId: string) {
+    setSelectedViewId(viewId);
+    const view = views.find((v) => v.id === viewId);
+    if (!view) return;
+    const filters = view.filters ?? {};
+    setSearch(typeof filters.search === "string" ? filters.search : "");
+    setStatus(typeof filters.status === "string" ? filters.status : "");
+  }
+
+  async function saveCurrentView() {
+    const name = viewName.trim();
+    if (!name) {
+      setError("Enter a name for the saved view");
+      return;
+    }
+    setError(null);
+    try {
+      await createSavedView({
+        name,
+        entity_type: "leads",
+        filters: {
+          search: search || undefined,
+          status: status || undefined,
+        },
+      });
+      setViewName("");
+      setNotice(`Saved view “${name}”.`);
+      await reloadViews();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save view failed");
+    }
+  }
+
+  async function removeSelectedView() {
+    if (!selectedViewId) return;
+    setError(null);
+    try {
+      await deleteSavedView(selectedViewId);
+      setSelectedViewId("");
+      setNotice("Saved view deleted.");
+      await reloadViews();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete view failed");
+    }
+  }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -210,6 +274,34 @@ export default function LeadsPage() {
                 </option>
               ))}
             </select>
+            <select
+              value={selectedViewId}
+              onChange={(e) => applyView(e.target.value)}
+              aria-label="Saved views"
+            >
+              <option value="">Saved views…</option>
+              {views.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder="New view name"
+              value={viewName}
+              onChange={(e) => setViewName(e.target.value)}
+            />
+            <button type="button" className="ghost" onClick={saveCurrentView}>
+              Save view
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              disabled={!selectedViewId}
+              onClick={removeSelectedView}
+            >
+              Delete view
+            </button>
             <button type="button" className="ghost" onClick={onExport}>
               Export CSV
             </button>

@@ -10,6 +10,7 @@ Usage (from backend/):
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -29,6 +30,7 @@ from app.models import (
     ActivityType,
     AuditEvent,
     Company,
+    ConnectorApiKey,
     Contact,
     Deal,
     Lead,
@@ -37,6 +39,7 @@ from app.models import (
     Organization,
     Pipeline,
     PipelineStage,
+    SavedView,
     Tag,
     Task,
     TaskPriority,
@@ -116,7 +119,17 @@ STAGE_DEFS = [
 
 def _clear_org_data(db, org_ids: list) -> None:
     # Delete in dependency-safe order
-    for model in (AuditEvent, Task, Activity, Deal, Lead, Contact, Company):
+    for model in (
+        AuditEvent,
+        SavedView,
+        ConnectorApiKey,
+        Task,
+        Activity,
+        Deal,
+        Lead,
+        Contact,
+        Company,
+    ):
         db.execute(delete(model).where(model.organization_id.in_(org_ids)))
     db.execute(delete(Tag).where(Tag.organization_id.in_(org_ids)))
     db.execute(delete(LeadSource).where(LeadSource.organization_id.in_(org_ids)))
@@ -345,10 +358,22 @@ def seed() -> None:
         db.add_all(leads)
         db.flush()
 
-        # 12 deals across all 6 stages (2 each)
+        # 12 deals across all 6 stages (2 each); varied won/lost reasons for M6 charts
+        won_reasons = ["Closed after demo", "Signed annual contract", "Closed after demo"]
+        lost_reasons = ["Budget freeze", "Budget cut", "Chose competitor"]
+        won_i = 0
+        lost_i = 0
         deals: list[Deal] = []
         for i in range(12):
             stage = stages[i % len(stages)]
+            won_reason = None
+            lost_reason = None
+            if stage.is_won:
+                won_reason = won_reasons[won_i % len(won_reasons)]
+                won_i += 1
+            elif stage.is_lost:
+                lost_reason = lost_reasons[lost_i % len(lost_reasons)]
+                lost_i += 1
             deals.append(
                 Deal(
                     organization_id=primary.id,
@@ -362,12 +387,35 @@ def seed() -> None:
                     currency="USD",
                     probability=stage.probability,
                     expected_close_date=date.today() + timedelta(days=14 + i * 7),
-                    won_reason="Closed after demo" if stage.is_won else None,
-                    lost_reason="Budget freeze" if stage.is_lost else None,
+                    won_reason=won_reason,
+                    lost_reason=lost_reason,
                 )
             )
         db.add_all(deals)
         db.flush()
+
+        db.add_all(
+            [
+                SavedView(
+                    organization_id=primary.id,
+                    owner_user_id=admin.id,
+                    name="Qualified leads",
+                    entity_type="leads",
+                    filters_json=json.dumps({"status": "qualified"}),
+                    sort=None,
+                    is_default=False,
+                ),
+                SavedView(
+                    organization_id=primary.id,
+                    owner_user_id=admin.id,
+                    name="Open deals",
+                    entity_type="deals",
+                    filters_json=json.dumps({"search": ""}),
+                    sort=None,
+                    is_default=False,
+                ),
+            ]
+        )
 
         # Backdate a few open deals so Next-best-action Inbox can show stale deals.
         stale_cutoff = now - timedelta(days=20)

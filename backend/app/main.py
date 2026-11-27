@@ -1,24 +1,37 @@
 """Sales CRM FastAPI application entrypoint."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.api.v1 import api_router
 from app.core.config import get_settings
+from app.core.db import SessionLocal
 from app.core.errors import ApiError, error_body
-from app.schemas.common import HealthResponse
+from app.core.version import APP_VERSION, SERVICE_NAME
+from app.schemas.common import HealthResponse, ReadyResponse
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings.assert_production_safe()
+    yield
+
+
 app = FastAPI(
     title=settings.app_name,
-    version="0.5.0-m5",
+    version=APP_VERSION,
     description=(
-        "Sales CRM portfolio MVP — Milestone 4: "
-        "UX polish, duplicate merge, CSV import/export, sales reports."
+        "Sales CRM portfolio MVP — Milestone 6: "
+        "saved views, source/won-lost reports, Insights connector, hardening."
     ),
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -59,8 +72,29 @@ async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
 def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
-        service="sales-crm",
-        version="0.5.0-m5",
+        service=SERVICE_NAME,
+        version=APP_VERSION,
+    )
+
+
+@app.get("/health/ready", response_model=ReadyResponse, tags=["health"])
+def health_ready() -> ReadyResponse:
+    """Optional readiness probe — pings the database."""
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise ApiError(
+            status_code=503,
+            code="unavailable",
+            message="Database not ready",
+            details={"database": "error"},
+        ) from exc
+    return ReadyResponse(
+        status="ok",
+        service=SERVICE_NAME,
+        version=APP_VERSION,
+        database="ok",
     )
 
 

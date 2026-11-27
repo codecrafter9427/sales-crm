@@ -1,4 +1,4 @@
-# Sales CRM — Milestone 5 demo checklist
+# Sales CRM — Milestone 6 demo checklist
 
 Scripted walkthrough for reviewers. Use fictional demo data only.
 
@@ -67,10 +67,25 @@ Flutter (SDK required on machine; skip device steps if missing): see `mobile/REA
 - [ ] Move a deal to **Won** or **Lost** → confirmation modal required
 - [ ] Confirm updates won/lost totals on the board
 
-### F. Sales reports
+### F. Sales reports + charts + CSV (M6)
 
-- [ ] Reports page shows stage conversion table (counts, amounts, share %)
+- [ ] Reports page shows stage conversion table + SVG share ring
+- [ ] Lead-source conversion table + CSS bar chart (lead-centric rates)
+- [ ] Won/lost reasons table + bar chart (seeded varied reasons)
 - [ ] Pipeline by owner table shows open / won / lost per owner
+- [ ] CSV export buttons download stage / source / reasons slices
+
+### F2. Saved views (M6)
+
+- [ ] Leads: set status filter → **Save view** → reselect from Saved views dropdown applies filters
+- [ ] Deals: filter by pipeline/stage/search → save/apply/delete view
+- [ ] Seed includes sample “Qualified leads” view for admin
+
+### F3. Insights connector (M6)
+
+- [ ] `GET /api/v1/connectors/insights/v1/health` with admin/manager Bearer JWT → `api_version: insights.v1`
+- [ ] `GET .../summary` returns open/won/lost + overdue tasks
+- [ ] Admin `POST /api/v1/settings/connector-keys` returns raw key once; Bearer key works; revoke → 401
 
 ### G. Mobile deal workflow (M5 — Flutter + API only; no web required)
 
@@ -93,16 +108,16 @@ cd web && npm run typecheck && npm run lint
 cd mobile && flutter test
 ```
 
-- [ ] pytest green (includes M5 deal workflow contract)
+- [ ] pytest green (includes M5 + M6 suites)
 - [ ] typecheck green
 - [ ] lint green (or only documented Next eslint config warnings)
 - [ ] `flutter test` green when SDK is available
+- [ ] `/health` reports version `0.6.0-m6`
 
 ---
 
 ## Known demo gaps
 
-- Saved views not implemented
-- Source conversion / won-lost reason deep reports not separate charts
-- Flutter OCR, offline drafts, and in-app reminders remain Coming Soon (M6)
+- Flutter OCR, offline drafts, and in-app reminders remain Coming Soon (post-M6 backlog)
+- Login rate limit is in-process only (not shared across workers)
 - No paid email sending or paid LLM required

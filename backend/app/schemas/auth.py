@@ -5,8 +5,9 @@ from pydantic import BaseModel, Field, field_validator
 
 class DemoLoginRequest(BaseModel):
     # Plain str — EmailStr rejects .local special-use domains used for demo.
+    # Min length enforced in route (demo password "demo" exempt when allowed).
     email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=1)
+    password: str = Field(min_length=1, max_length=200)
 
     @field_validator("email")
     @classmethod
@@ -20,6 +21,7 @@ class DemoLoginRequest(BaseModel):
 class DemoLoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    expires_in: int = Field(description="Access token lifetime in seconds")
     email: str
     role: str
     user_id: UUID
@@ -36,3 +38,9 @@ class MeResponse(BaseModel):
     role: str
     organization_id: UUID
     organization_name: str
+
+
+class RefreshResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
