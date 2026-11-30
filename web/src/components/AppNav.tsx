@@ -5,17 +5,39 @@ import { usePathname, useRouter } from "next/navigation";
 import { clearDemoSession, getDemoEmail } from "@/lib/auth";
 import { useEffect, useState } from "react";
 
-const links = [
-  { href: "/", label: "Dashboard", soon: false },
-  { href: "/inbox", label: "Inbox", soon: false },
-  { href: "/contacts", label: "Contacts", soon: false },
-  { href: "/duplicates", label: "Duplicates", soon: false },
-  { href: "/leads", label: "Leads", soon: false },
-  { href: "/deals", label: "Deals", soon: false },
-  { href: "/pipeline", label: "Pipeline", soon: false },
-  { href: "/tasks", label: "Tasks", soon: false },
-  { href: "/reports", label: "Reports", soon: false },
-];
+const sections: { label: string; links: { href: string; label: string }[] }[] =
+  [
+    {
+      label: "Focus",
+      links: [
+        { href: "/", label: "Dashboard" },
+        { href: "/inbox", label: "Inbox" },
+        { href: "/tasks", label: "Tasks" },
+      ],
+    },
+    {
+      label: "Pipeline",
+      links: [
+        { href: "/pipeline", label: "Pipeline" },
+        { href: "/deals", label: "Deals" },
+        { href: "/leads", label: "Leads" },
+      ],
+    },
+    {
+      label: "Directory",
+      links: [
+        { href: "/contacts", label: "Contacts" },
+        { href: "/duplicates", label: "Duplicates" },
+      ],
+    },
+    {
+      label: "Insights",
+      links: [
+        { href: "/reports", label: "Reports" },
+        { href: "/audit", label: "Audit" },
+      ],
+    },
+  ];
 
 export function AppNav() {
   const pathname = usePathname();
@@ -37,23 +59,27 @@ export function AppNav() {
         <span className="brand-mark">SC</span>
         <div>
           <strong>Sales CRM</strong>
-          <small>Milestone 4</small>
+          <small>Close the next action</small>
         </div>
       </div>
       <nav>
-        {links.map((link) => {
-          const active = pathname === link.href;
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={active ? "nav-link active" : "nav-link"}
-            >
-              {link.label}
-              {link.soon ? <span className="soon-chip">Soon</span> : null}
-            </Link>
-          );
-        })}
+        {sections.map((section) => (
+          <div key={section.label}>
+            <p className="nav-section">{section.label}</p>
+            {section.links.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={active ? "nav-link active" : "nav-link"}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
       <div className="sidebar-footer">
         <p className="muted">{email ?? "Not signed in"}</p>

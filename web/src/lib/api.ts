@@ -584,6 +584,35 @@ export function deleteSavedView(viewId: string) {
   });
 }
 
+export type AuditEvent = {
+  id: string;
+  organization_id: string;
+  actor_user_id: string | null;
+  entity_type: string;
+  entity_id: string | null;
+  action: string;
+  summary: string;
+  details_json: string | null;
+  created_at: string;
+};
+
+export function listAuditEvents(params?: {
+  entity_type?: string;
+  entity_id?: string;
+  action?: string;
+  page?: number;
+  page_size?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.entity_type) q.set("entity_type", params.entity_type);
+  if (params?.entity_id) q.set("entity_id", params.entity_id);
+  if (params?.action) q.set("action", params.action);
+  if (params?.page) q.set("page", String(params.page));
+  if (params?.page_size) q.set("page_size", String(params.page_size));
+  const suffix = q.toString() ? `?${q}` : "";
+  return apiFetch<Paginated<AuditEvent>>(`/api/v1/audit${suffix}`);
+}
+
 async function downloadCsv(path: string): Promise<Blob> {
   const token = getDemoToken();
   const headers = new Headers();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
 import '../widgets/stub_banner.dart';
 
 class LeadsScreen extends StatefulWidget {
@@ -95,43 +96,93 @@ class _LeadsScreenState extends State<LeadsScreen> {
                 'Create a lead against the shared API so it appears on web. '
                 'Business card OCR and contact profile edit remain Coming Soon.',
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _titleCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Lead title',
-              border: OutlineInputBorder(),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
             ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _notesCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Notes',
-              border: OutlineInputBorder(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'New lead',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Lead title',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _notesCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _saving ? null : _create,
+                  child: Text(_saving ? 'Saving…' : 'Create lead'),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _saving ? null : _create,
-            child: Text(_saving ? 'Saving…' : 'Create lead'),
           ),
           if (_notice != null) ...[
-            const SizedBox(height: 8),
-            Text(_notice!, style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+            const SizedBox(height: 10),
+            Text(
+              _notice!,
+              style: const TextStyle(
+                color: AppColors.accentInk,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
           const SizedBox(height: 16),
+          Text(
+            'Recent leads',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
           if (_loading) const Center(child: CircularProgressIndicator()),
-          if (!_loading && _leads.isEmpty) const Text('No leads loaded.'),
+          if (!_loading && _leads.isEmpty)
+            Text(
+              'No leads loaded.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ..._leads.map(
-            (lead) => Card(
-              child: ListTile(
-                title: Text(lead['title']?.toString() ?? 'Lead'),
-                subtitle: Text(lead['status']?.toString() ?? ''),
+            (lead) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                child: ListTile(
+                  title: Text(
+                    lead['title']?.toString() ?? 'Lead',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Chip(
+                        label: Text(lead['status']?.toString() ?? 'new'),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

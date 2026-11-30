@@ -30,11 +30,18 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="login-card">
-        <p className="eyebrow">Sales CRM</p>
-        <h1>Demo login</h1>
+        <div className="brand-login">
+          <span className="brand-mark">SC</span>
+          <div>
+            <p className="eyebrow" style={{ margin: 0 }}>
+              Portfolio demo
+            </p>
+          </div>
+        </div>
+        <h1>Sales CRM</h1>
         <p className="muted">
-          Demo JWT login against seeded users. Use documented credentials.
-          Demo org credentials. Contacts, leads, deals, pipeline, and tasks are live (M2).
+          Pipeline, next actions, and follow-ups for your team — sign in with a
+          seeded demo account.
         </p>
         <form onSubmit={onSubmit}>
           <label>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
 import 'leads_screen.dart';
 import 'pipeline_summary_screen.dart';
 import 'today_tasks_screen.dart';
@@ -28,6 +29,14 @@ class _HomeShellState extends State<HomeShell> {
       await _api.demoLogin('demo@salescrm.local', 'demo');
       if (!mounted) return;
       setState(() => _status = 'demo@salescrm.local');
+    } on ApiException catch (err) {
+      if (!mounted) return;
+      final label = err.isNetwork
+          ? 'Network error'
+          : err.isSessionExpired || err.isUnauthorized
+              ? 'Session / auth error'
+              : 'API error';
+      setState(() => _status = '$label — ${err.message}');
     } catch (err) {
       if (!mounted) return;
       setState(() => _status = 'API offline — ${err.toString()}');
@@ -49,9 +58,16 @@ class _HomeShellState extends State<HomeShell> {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(
-              child: Text(
-                _status,
-                style: Theme.of(context).textTheme.bodySmall,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Text(
+                  _status,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
               ),
             ),
           ),

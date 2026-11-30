@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
 import '../widgets/stub_banner.dart';
 
 class TodayTasksScreen extends StatefulWidget {
@@ -57,33 +58,82 @@ class _TodayTasksScreenState extends State<TodayTasksScreen> {
           const StubBanner(
             title: "Today's tasks",
             message:
-                'Live open tasks from the API, including follow-ups created '
-                'from a deal. Offline drafts and in-app reminders remain '
-                'Coming Soon.',
+                'Open follow-ups from the API, including tasks created on a '
+                'deal. Offline drafts and in-app reminders remain Coming Soon.',
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (_loading) const Center(child: CircularProgressIndicator()),
           if (_error != null)
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           if (!_loading && _error == null && _tasks.isEmpty)
-            const Text('No open tasks.'),
+            Text(
+              'No open tasks.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ..._tasks.map((task) {
             final due = task['due_at'];
             final overdue = due is String &&
                 DateTime.tryParse(due)?.isBefore(DateTime.now()) == true;
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: Icon(
-                  overdue ? Icons.warning_amber_outlined : Icons.task_alt,
-                ),
-                title: Text(task['title']?.toString() ?? 'Task'),
-                subtitle: Text(
-                  [
-                    task['priority']?.toString() ?? 'medium',
-                    if (due != null) 'due $due',
-                    if (overdue) 'overdue',
-                  ].join(' · '),
+            final priority = task['priority']?.toString() ?? 'medium';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  leading: CircleAvatar(
+                    backgroundColor: overdue
+                        ? AppColors.warn.withValues(alpha: 0.15)
+                        : AppColors.accent.withValues(alpha: 0.12),
+                    foregroundColor:
+                        overdue ? AppColors.warn : AppColors.accent,
+                    child: Icon(
+                      overdue
+                          ? Icons.warning_amber_outlined
+                          : Icons.task_alt,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    task['title']?.toString() ?? 'Task',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Chip(
+                          label: Text(priority),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        if (due != null)
+                          Text(
+                            'due $due',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        if (overdue)
+                          Text(
+                            'overdue',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: AppColors.warn,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );

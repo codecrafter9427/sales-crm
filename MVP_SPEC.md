@@ -1,6 +1,6 @@
 # Sales CRM — MVP Specification
 
-Portfolio MVP for Product 2 (Sales CRM). **Milestone 6** delivers saved views, lead-source conversion + won/lost reason reporting (deterministic calcs, CSS/SVG charts, CSV), light production hardening, and a read-only Business Insights connector.
+Portfolio MVP for Product 2 (Sales CRM). **Milestone 7** hardens production readiness: Sales Rep ownership on mutations, lead/deal audit history, ops docs, CI. M6 delivered saved views, source/won-lost reports, Insights connector. Not security-certified or GA.
 
 ## Purpose
 
@@ -34,7 +34,7 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | LeadSource | Capture attribution | Model + seed |
 | SavedView | Named filter presets per user/entity | M6 CRUD |
 | ConnectorApiKey | Hashed Insights connector secrets | M6 Admin mint/revoke |
-| AuditEvent | Approvals and important mutations | Stage-change, merge, saved views, connector keys |
+| AuditEvent | Important mutations | Stage-change, lead/deal update/archive, merge, saved views, connector keys; `GET /audit` |
 
 ## API groups (`/api/v1`)
 
@@ -62,6 +62,7 @@ Every business record is organization-scoped. Endpoints enforce tenant authoriza
 | `/reports/sales/export.csv` | CSV slices: stage \| owner \| source \| won_lost |
 | `/saved-views` | CRUD filter presets (owner-scoped) |
 | `/settings/connector-keys` | Admin mint/list/revoke Insights keys |
+| `/audit` | Org-scoped audit history (read) |
 | `/connectors/insights/v1/*` | Read-only Insights contract |
 | `/ai/lead-brief` | Auth + authorized notes/activity summary via AIProvider |
 | `/ai/follow-up-draft` | Auth + draft-only message (never auto-sent) |
@@ -131,11 +132,19 @@ Prioritized inbox combining overdue tasks, stale deals, and leads without a next
 - Hardening: password min length (demo exempt), login rate limit, refresh, audit, BACKUP.md, CI, env production guards, `/health/ready`
 - Insights connector under `/api/v1/connectors/insights/v1/`
 
-### Remaining backlog (post-M6)
+### Milestone 7 — Production readiness — **Done (hardening)**
+
+- Sales Rep ownership on lead/deal/contact PATCH/stage/archive; hardened deal/lead lookups for activities
+- Audit lead/deal updates + archive; audit list API + web Audit page
+- Auth provisioning + deploy/data-protection docs; structured logs + correlation ID
+- Standalone CI paths; Flutter INTERNET/applicationId/signing placeholders
+
+### Remaining backlog (post-M7)
 
 - Business card OCR + offline drafts + in-app reminders
 - Contact/company mobile profile edit
-- Multi-worker distributed rate limiting
+- Multi-worker distributed rate limiting / revocable refresh tokens
+- Full identity (invite, reset, MFA) — out of M7 scope
 
 ## Assumptions
 

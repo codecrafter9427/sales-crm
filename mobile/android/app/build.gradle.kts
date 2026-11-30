@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.sales_crm_mobile"
+    namespace = "com.businessai.salescrm"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,25 +15,36 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.sales_crm_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = "com.businessai.salescrm"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    // Release signing via env (do not commit keystores):
+    // SALESCRM_STORE_FILE, SALESCRM_STORE_PASSWORD, SALESCRM_KEY_ALIAS, SALESCRM_KEY_PASSWORD
+    signingConfigs {
+        create("release") {
+            val storeFilePath = System.getenv("SALESCRM_STORE_FILE")
+            if (storeFilePath != null) {
+                storeFile = file(storeFilePath)
+                storePassword = System.getenv("SALESCRM_STORE_PASSWORD")
+                keyAlias = System.getenv("SALESCRM_KEY_ALIAS")
+                keyPassword = System.getenv("SALESCRM_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigning.storeFile != null) {
+                releaseSigning
+            } else {
+                // Local/dev fallback only — do not store-publish with debug keys.
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

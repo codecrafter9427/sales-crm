@@ -110,8 +110,8 @@ export default function PipelinePage() {
       <p className="eyebrow">Kanban</p>
       <h1>Pipeline</h1>
       <p className="muted">
-        Stage moves via the selector on each deal. Moving to Won or Lost always
-        requires an explicit confirmation so pipeline totals stay intentional.
+        Move deals between stages. Won and Lost always ask for confirmation so
+        totals stay intentional.
       </p>
       {error ? <p className="error" role="alert">{error}</p> : null}
 
@@ -133,17 +133,15 @@ export default function PipelinePage() {
         </select>
         {board ? (
           <div className="totals">
-            <span>
-              Open:{" "}
-              <strong>
-                ${Number(board.open_pipeline_value).toLocaleString()}
-              </strong>
+            <span className="total-chip">
+              <span>Open</span> $
+              {Number(board.open_pipeline_value).toLocaleString()}
             </span>
-            <span>
-              Won: <strong>${Number(board.won_total).toLocaleString()}</strong>
+            <span className="total-chip">
+              <span>Won</span> ${Number(board.won_total).toLocaleString()}
             </span>
-            <span>
-              Lost: <strong>${Number(board.lost_total).toLocaleString()}</strong>
+            <span className="total-chip">
+              <span>Lost</span> ${Number(board.lost_total).toLocaleString()}
             </span>
           </div>
         ) : null}
@@ -163,7 +161,16 @@ export default function PipelinePage() {
             ) : null}
             <div className="kanban">
               {board.stages.map((stage) => (
-                <div key={stage.stage_id} className="kanban-column">
+                <div
+                  key={stage.stage_id}
+                  className={
+                    stage.is_won
+                      ? "kanban-column stage-won"
+                      : stage.is_lost
+                        ? "kanban-column stage-lost"
+                        : "kanban-column"
+                  }
+                >
                   <header>
                     <strong>{stage.stage_name}</strong>
                     <span className="muted">

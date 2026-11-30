@@ -67,23 +67,23 @@ export default function InboxPage() {
 
   return (
     <section className="panel wide">
-      <p className="eyebrow">Differentiator</p>
-      <h1>Next-best-action Inbox</h1>
+      <p className="eyebrow">Next actions</p>
+      <h1>Inbox</h1>
       <p className="muted">
-        Prioritizes overdue tasks, stale deals, and leads without a next step.
-        Each item explains why it ranked here. Creating a task is always
-        explicit — nothing is auto-sent or auto-mutated.
+        Overdue tasks, stale deals, and leads without a next step — ranked with
+        an explainable why. Tasks are created only when you confirm.
       </p>
       {error ? <p className="error" role="alert">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}
 
       <div className="toolbar">
         <button type="button" className="ghost" onClick={() => reload()}>
-          Refresh inbox
+          Refresh
         </button>
-        <span className="muted">
-          {items.length} items · provider {provider || "—"}
+        <span className="total-chip">
+          <span>Queued</span> {items.length}
         </span>
+        <span className="muted">provider {provider || "—"}</span>
       </div>
 
       {explanation ? <p className="ai-explainer">{explanation}</p> : null}
@@ -97,14 +97,16 @@ export default function InboxPage() {
           {items.map((item) => (
             <article key={item.id} className="inbox-card">
               <header>
-                <span className="badge">{KIND_LABEL[item.kind] ?? item.kind}</span>
+                <span className={`badge kind-${item.kind}`}>
+                  {KIND_LABEL[item.kind] ?? item.kind}
+                </span>
                 <span className="badge priority">{item.priority}</span>
               </header>
               <h2>{item.title}</h2>
-              <p className="reason">
-                <strong>Why: </strong>
+              <div className="reason-callout">
+                <span className="why-label">Why</span>
                 {item.reason}
-              </p>
+              </div>
               <div className="actions">
                 <button
                   type="button"

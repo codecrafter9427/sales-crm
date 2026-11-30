@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_shell.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const SalesCrmApp());
@@ -14,14 +15,7 @@ class SalesCrmApp extends StatelessWidget {
     return MaterialApp(
       title: 'Sales CRM',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2BB0A6),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        fontFamily: 'Roboto',
-      ),
+      theme: buildSalesCrmTheme(),
       home: const HomeShell(),
     );
   }

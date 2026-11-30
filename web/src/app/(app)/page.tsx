@@ -45,12 +45,12 @@ export default function DashboardPage() {
   }, []);
 
   return (
-    <section className="panel">
+    <section className="panel wide">
       <p className="eyebrow">Dashboard</p>
-      <h1>Pipeline overview</h1>
+      <h1>Sales CRM</h1>
       <p className="muted">
-        Open pipeline value, tasks, and Next-best-action Inbox count from live
-        org data.
+        Live pipeline value, open work, and prioritized next actions for this
+        org.
       </p>
       <StateMessage loading={loading} error={error}>
         <div className="stat-grid">
@@ -74,16 +74,16 @@ export default function DashboardPage() {
       </StateMessage>
       <div className="actions">
         <Link href="/inbox" className="button-link">
-          Open Next-best-action Inbox
+          Open Inbox
         </Link>
         <Link href="/pipeline" className="button-link ghost-link">
-          Open pipeline
+          Pipeline board
         </Link>
         <Link href="/reports" className="button-link ghost-link">
-          Sales reports
+          Reports
         </Link>
         <Link href="/duplicates" className="button-link ghost-link">
-          Review duplicates
+          Duplicates
         </Link>
       </div>
     </section>

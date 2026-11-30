@@ -2,7 +2,7 @@
 
 Lightweight CRM for small service businesses and B2B teams to manage contacts, companies, leads, deals, and follow-ups.
 
-**Milestone 6 complete:** saved views, lead-source conversion + won/lost reason reports (CSS/SVG charts + CSV), production-hardening basics, and a read-only **Business Insights connector**. OCR / offline / reminders remain Coming Soon.
+**Milestone 7 (production readiness):** Sales Rep ownership on mutations, lead/deal audit history API + web Audit page, structured request logs, deploy/data-protection docs, CI (standalone) + Flutter test job. OCR / offline / reminders remain Coming Soon. Not security-certified or GA.
 
 ## Purpose
 
@@ -33,6 +33,9 @@ products/sales-crm/
   MVP_SPEC.md
   DEMO.md
   docs/BACKUP.md
+  docs/DEPLOY.md
+  docs/AUTH_PROVISIONING.md
+  docs/DATA_PROTECTION.md
   .env.example
   docker-compose.yml
   backend/          # FastAPI API
@@ -90,7 +93,7 @@ uvicorn app.main:app --reload --port 8002
 - Ready (DB): `GET http://localhost:8002/health/ready`
 - API prefix: `/api/v1`
 - OpenAPI: `http://localhost:8002/docs`
-- Version: **0.6.0-m6**
+- Version: **0.7.0-m7**
 
 ### 4. Web
 
@@ -166,7 +169,7 @@ npm run lint
 
 CI workflow: `.github/workflows/ci.yml` (pytest + web typecheck/lint).
 
-Coverage: health/auth/tenant, M2–M5 suites, **M6** report calcs, reports API (org/rep), saved views, hardening, Insights connector.
+Coverage: health/auth/tenant, M2–M5 suites, M6 reports/views/connector/hardening, **M7** Sales Rep authz + audit + pipeline regression.
 
 ## Architecture notes
 
@@ -174,6 +177,9 @@ Coverage: health/auth/tenant, M2–M5 suites, **M6** report calcs, reports API (
 - Sales Rep lists/reports filter by owner/assignee where applicable
 - Archive preferred over hard-delete for contacts/leads/deals
 - Password hashing: PBKDF2-SHA256 (120k iterations); login rate-limited in-process
+- Sales Rep ownership enforced on lead/deal/contact mutate + activity/task lead/deal refs
+- Audit events for stage_change, lead/deal updates, archives; `GET /api/v1/audit`
+- Request logs with `X-Request-ID` (no passwords/tokens in logs)
 - Optional `POST /api/v1/auth/refresh` from a still-valid access JWT
 - Error shape: `{error:{code,message,details}}`
 
@@ -187,12 +193,14 @@ Coverage: health/auth/tenant, M2–M5 suites, **M6** report calcs, reports API (
 | **M4** | UX polish, duplicates/merge, CSV, sales reports, Flutter shell | **Done** |
 | **M5** | Flutter deal stage / activity / follow-up workflow | **Done** |
 | **M6** | Saved views, source/won-lost reports + charts/CSV, hardening, Insights connector | **Done** |
+| **M7** | Authz/audit/ops readiness for controlled pilots | **Done (hardening)** |
 
 ## Known limitations / gaps
 
-- Prototype JWT demo auth only — not production security (rate limit is process-local)
+- Demo JWT is local-only; staging/prod must set `ALLOW_DEMO_LOGIN=false` ([docs/AUTH_PROVISIONING.md](./docs/AUTH_PROVISIONING.md))
+- Rate limit is process-local; refresh tokens are not separately revocable
 - Flutter OCR, offline drafts, and in-app reminders remain Coming Soon
-- Ollama path is best-effort; complex prompts/validation still light
-- Nested `.github/workflows` runs when this product is the GitHub root (or wired from a monorepo root workflow)
+- Do **not** claim security certification or general availability
+- CI workflow assumes this folder as Git root (standalone paths)
 
 See [MVP_SPEC.md](./MVP_SPEC.md) for roles, entities, API groups, and acceptance criteria.

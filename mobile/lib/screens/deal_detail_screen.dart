@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
 
 /// Deal workflow: change stage, log activity, create follow-up task.
 class DealDetailScreen extends StatefulWidget {
@@ -300,20 +301,39 @@ class DealDetailScreenState extends State<DealDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '$currency $amount',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Probability ${_deal['probability'] ?? '—'}%',
-              style: Theme.of(context).textTheme.bodyMedium,
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$currency $amount',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Probability ${_deal['probability'] ?? '—'}%',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
             if (_notice != null) ...[
               const SizedBox(height: 8),
               Text(
                 _notice!,
-                style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                style: const TextStyle(
+                  color: AppColors.accentInk,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
             if (_error != null) ...[
@@ -323,7 +343,7 @@ class DealDetailScreenState extends State<DealDetailScreen> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text('Stage', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
@@ -332,7 +352,6 @@ class DealDetailScreenState extends State<DealDetailScreen> {
                   ? _stageId
                   : null,
               decoration: const InputDecoration(
-                border: OutlineInputBorder(),
                 labelText: 'Pipeline stage',
               ),
               items: widget.stages
@@ -345,7 +364,7 @@ class DealDetailScreenState extends State<DealDetailScreen> {
                   .toList(),
               onChanged: _busy ? null : _onStageSelected,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
               'Record activity',
               style: Theme.of(context).textTheme.titleMedium,
@@ -354,7 +373,6 @@ class DealDetailScreenState extends State<DealDetailScreen> {
             DropdownButtonFormField<String>(
               value: _activityType,
               decoration: const InputDecoration(
-                border: OutlineInputBorder(),
                 labelText: 'Type',
               ),
               items: activityTypes
@@ -372,7 +390,6 @@ class DealDetailScreenState extends State<DealDetailScreen> {
               controller: _activitySubject,
               decoration: const InputDecoration(
                 labelText: 'Subject',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
@@ -382,7 +399,6 @@ class DealDetailScreenState extends State<DealDetailScreen> {
               maxLines: 3,
               decoration: const InputDecoration(
                 labelText: 'Notes (optional)',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
@@ -391,7 +407,7 @@ class DealDetailScreenState extends State<DealDetailScreen> {
               onPressed: _busy ? null : _submitActivity,
               child: Text(_busy ? 'Saving…' : 'Log activity'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
               'Follow-up task',
               style: Theme.of(context).textTheme.titleMedium,
@@ -402,14 +418,12 @@ class DealDetailScreenState extends State<DealDetailScreen> {
               controller: _taskTitle,
               decoration: const InputDecoration(
                 labelText: 'Task title',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _taskPriority,
               decoration: const InputDecoration(
-                border: OutlineInputBorder(),
                 labelText: 'Priority',
               ),
               items: priorities
@@ -436,7 +450,7 @@ class DealDetailScreenState extends State<DealDetailScreen> {
               onPressed: _busy ? null : _submitTask,
               child: const Text('Create follow-up'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
               'Activity timeline',
               style: Theme.of(context).textTheme.titleMedium,
@@ -445,18 +459,43 @@ class DealDetailScreenState extends State<DealDetailScreen> {
             if (_loadingActivities)
               const Center(child: CircularProgressIndicator()),
             if (!_loadingActivities && _activities.isEmpty)
-              const Text('No activities yet.'),
+              Text(
+                'No activities yet.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ..._activities.map(
-              (a) => Card(
+              (a) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(a['subject']?.toString() ?? 'Activity'),
-                  subtitle: Text(
-                    [
-                      a['activity_type']?.toString() ?? '',
-                      if (a['occurred_at'] != null) a['occurred_at'].toString(),
-                    ].where((s) => s.isNotEmpty).join(' · '),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: AppColors.accent, width: 3),
                   ),
+                  color: AppColors.surfaceMuted,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (a['activity_type']?.toString() ?? 'note').toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      a['subject']?.toString() ?? 'Activity',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (a['occurred_at'] != null)
+                      Text(
+                        a['occurred_at'].toString(),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                  ],
                 ),
               ),
             ),

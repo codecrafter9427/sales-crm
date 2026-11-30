@@ -42,7 +42,15 @@ cd products/sales-crm/mobile
 flutter test
 ```
 
-## Coming Soon (M6 / backlog)
+## Release notes (M7 hardening — do not store-publish without approval)
+
+- `INTERNET` permission in main manifest
+- Application ID `com.businessai.salescrm` (not `com.example…`)
+- Release signing via `SALESCRM_STORE_*` env vars; falls back to debug for local only
+- Clearer network / session-expiry error messages in the API client
+- Version `0.7.0+7`
+
+## Coming Soon (backlog)
 
 - Contact/company profile edit
 - Business card camera + free on-device OCR (review before save)

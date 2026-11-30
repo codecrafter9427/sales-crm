@@ -48,3 +48,16 @@ alembic upgrade head
 
 - `GET /health` — process liveness
 - `GET /health/ready` — DB ping
+
+## Verified restore checklist (pilot)
+
+1. Create a disposable Postgres (or wipe a staging volume).
+2. Restore the dump (`pg_restore` or `psql` as above).
+3. `alembic upgrade head` if the dump predates current migrations.
+4. Confirm `GET /health/ready` returns `database: ok`.
+5. Spot-check: login (or provisioned user), list leads/deals counts, one audit event.
+6. Record date, dump filename, and operator in the ops log.
+
+## Schedule recommendation
+
+Daily dump for staging/pilot; retain 14–30 days; never commit dumps to git.
