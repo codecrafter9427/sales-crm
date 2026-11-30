@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     activities,
     ai,
+    audit,
     auth,
     companies,
     connector_keys,
@@ -30,6 +31,7 @@ api_router.include_router(activities.router, prefix="/activities", tags=["activi
 api_router.include_router(tasks.router, prefix="/tasks", tags=["tasks"])
 api_router.include_router(reports.router, prefix="/reports", tags=["reports"])
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"])
+api_router.include_router(audit.router, prefix="/audit", tags=["audit"])
 api_router.include_router(
     saved_views.router, prefix="/saved-views", tags=["saved-views"]
 )

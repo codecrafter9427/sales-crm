@@ -12,10 +12,12 @@ from app.api.v1 import api_router
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.errors import ApiError, error_body
+from app.core.logging_middleware import CorrelationIdMiddleware, configure_logging
 from app.core.version import APP_VERSION, SERVICE_NAME
 from app.schemas.common import HealthResponse, ReadyResponse
 
 settings = get_settings()
+configure_logging()
 
 
 @asynccontextmanager
@@ -28,12 +30,14 @@ app = FastAPI(
     title=settings.app_name,
     version=APP_VERSION,
     description=(
-        "Sales CRM portfolio MVP — Milestone 6: "
-        "saved views, source/won-lost reports, Insights connector, hardening."
+        "Sales CRM portfolio MVP — Milestone 7: "
+        "production readiness (authz, audit history, ops hardening)."
     ),
     lifespan=lifespan,
 )
 
+# Correlation middleware outermost so every response gets X-Request-ID.
+app.add_middleware(CorrelationIdMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

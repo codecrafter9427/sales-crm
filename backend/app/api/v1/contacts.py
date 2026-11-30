@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.org_helpers import ensure_optional_company, ensure_optional_user
 from app.core.db import get_db
-from app.core.deps import AuthContext, assert_same_org, get_current_user
+from app.core.deps import (
+    AuthContext,
+    assert_owner_access,
+    assert_same_org,
+    get_current_user,
+)
 from app.core.errors import ApiError
 from app.models import (
     Activity,
@@ -36,9 +41,11 @@ from app.schemas.duplicates import (
     DuplicateListResponse,
     DuplicateMatch,
 )
+from app.services.audit import write_audit
 from app.services.csv_io import (
     CONTACT_EXPORT_FIELDS,
     CONTACT_IMPORT_FIELDS,
+    CSV_MAX_BYTES,
     parse_csv,
     rows_to_csv,
 )
@@ -266,9 +273,30 @@ async def import_contacts_csv(
     auth: AuthContext = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CsvImportResult:
-    raw = await file.read()
+    content_type = (file.content_type or "").lower()
+    if content_type and content_type not in {
+        "text/csv",
+        "application/csv",
+        "application/vnd.ms-excel",
+        "application/octet-stream",
+        "text/plain",
+    }:
+        raise ApiError(
+            status_code=400,
+            code="invalid_content_type",
+            message="CSV uploads must use a CSV content type",
+            details={"content_type": file.content_type},
+        )
+    raw = await file.read(CSV_MAX_BYTES + 1)
     if not raw:
         raise ApiError(status_code=400, code="empty_file", message="CSV file is empty")
+    if len(raw) > CSV_MAX_BYTES:
+        raise ApiError(
+            status_code=400,
+            code="file_too_large",
+            message=f"CSV file exceeds {CSV_MAX_BYTES} byte limit",
+            details={"max_bytes": CSV_MAX_BYTES},
+        )
 
     try:
         parsed = parse_csv(raw)
@@ -379,12 +407,23 @@ def update_contact(
     if contact is None:
         raise ApiError(status_code=404, code="not_found", message="Contact not found")
     assert_same_org(contact.organization_id, auth)
+    assert_owner_access(contact.owner_user_id, auth, message="Contact not found")
 
     data = body.model_dump(exclude_unset=True)
     if "company_id" in data:
         ensure_optional_company(db, data["company_id"], auth)
     if "owner_user_id" in data:
         ensure_optional_user(db, data["owner_user_id"], auth)
+        if (
+            auth.role == UserRole.SALES_REP.value
+            and data["owner_user_id"] is not None
+            and data["owner_user_id"] != auth.user_id
+        ):
+            raise ApiError(
+                status_code=403,
+                code="forbidden",
+                message="Sales Reps cannot reassign contact ownership",
+            )
     if "first_name" in data and data["first_name"] is not None:
         data["first_name"] = data["first_name"].strip()
     if "last_name" in data and data["last_name"] is not None:
@@ -412,7 +451,18 @@ def archive_contact(
     if contact is None:
         raise ApiError(status_code=404, code="not_found", message="Contact not found")
     assert_same_org(contact.organization_id, auth)
+    assert_owner_access(contact.owner_user_id, auth, message="Contact not found")
     contact.archived = True
+    write_audit(
+        db,
+        organization_id=auth.organization_id,
+        actor_user_id=auth.user_id,
+        entity_type="contact",
+        entity_id=contact.id,
+        action="archive",
+        summary="Contact archived",
+        details={"archived": True},
+    )
     db.commit()
     db.refresh(contact)
     return ContactListItem.model_validate(contact)

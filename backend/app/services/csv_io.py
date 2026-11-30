@@ -7,6 +7,9 @@ import io
 from typing import Any
 from uuid import UUID
 
+# Soft cap for pilot imports (2 MiB) — avoids unbounded memory reads.
+CSV_MAX_BYTES = 2 * 1024 * 1024
+
 CONTACT_EXPORT_FIELDS = [
     "id",
     "first_name",

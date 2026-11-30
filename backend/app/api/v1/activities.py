@@ -44,9 +44,12 @@ def list_activities(
     db: Session = Depends(get_db),
 ) -> ActivityListResponse:
     filters = [Activity.organization_id == auth.organization_id]
+    # Enforce ownership when filtering by lead/deal (Sales Rep scoping).
     if lead_id:
+        get_org_lead(db, lead_id, auth)
         filters.append(Activity.lead_id == lead_id)
     if deal_id:
+        get_org_deal(db, deal_id, auth)
         filters.append(Activity.deal_id == deal_id)
     if contact_id:
         filters.append(Activity.contact_id == contact_id)

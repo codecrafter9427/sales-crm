@@ -73,7 +73,7 @@ def test_refresh_issues_new_token(client: TestClient, admin_token: str) -> None:
 def test_health_version_and_ready(client: TestClient) -> None:
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "0.6.0-m6"
+    assert health.json()["version"] == "0.7.0-m7"
 
     ready = client.get("/health/ready")
     assert ready.status_code == 200

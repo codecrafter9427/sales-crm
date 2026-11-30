@@ -117,3 +117,18 @@ def assert_same_org(record_org_id: UUID, auth: AuthContext) -> None:
             code="not_found",
             message="Resource not found",
         )
+
+
+def assert_owner_access(
+    owner_user_id: UUID | None,
+    auth: AuthContext,
+    *,
+    message: str = "Resource not found",
+) -> None:
+    """Sales Reps may only access records they own (404 to avoid existence leaks)."""
+    if auth.role == UserRole.SALES_REP.value and owner_user_id != auth.user_id:
+        raise ApiError(
+            status_code=404,
+            code="not_found",
+            message=message,
+        )

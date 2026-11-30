@@ -14,9 +14,14 @@ from app.api.v1.org_helpers import (
     get_org_stage,
 )
 from app.core.db import get_db
-from app.core.deps import AuthContext, assert_same_org, get_current_user
+from app.core.deps import (
+    AuthContext,
+    assert_owner_access,
+    assert_same_org,
+    get_current_user,
+)
 from app.core.errors import ApiError
-from app.models import AuditEvent, Deal, UserRole
+from app.models import Deal, UserRole
 from app.schemas.deals import (
     DealCreateRequest,
     DealListResponse,
@@ -24,6 +29,7 @@ from app.schemas.deals import (
     DealStageUpdateRequest,
     DealUpdateRequest,
 )
+from app.services.audit import write_audit
 
 router = APIRouter()
 
@@ -134,6 +140,7 @@ def update_deal(
     if deal is None:
         raise ApiError(status_code=404, code="not_found", message="Deal not found")
     assert_same_org(deal.organization_id, auth)
+    assert_owner_access(deal.owner_user_id, auth, message="Deal not found")
 
     data = body.model_dump(exclude_unset=True)
     if "company_id" in data:
@@ -142,13 +149,49 @@ def update_deal(
         ensure_optional_contact(db, data["contact_id"], auth)
     if "owner_user_id" in data:
         ensure_optional_user(db, data["owner_user_id"], auth)
+        # Sales Reps cannot reassign ownership away from themselves.
+        if (
+            auth.role == UserRole.SALES_REP.value
+            and data["owner_user_id"] is not None
+            and data["owner_user_id"] != auth.user_id
+        ):
+            raise ApiError(
+                status_code=403,
+                code="forbidden",
+                message="Sales Reps cannot reassign deal ownership",
+            )
     if "name" in data and data["name"] is not None:
         data["name"] = data["name"].strip()
     if "currency" in data and data["currency"] is not None:
         data["currency"] = data["currency"].upper()
 
+    changed = {
+        key: {"from": getattr(deal, key), "to": value}
+        for key, value in data.items()
+        if getattr(deal, key) != value
+    }
     for key, value in data.items():
         setattr(deal, key, value)
+
+    if changed:
+        # Serialize UUID/Decimal-friendly values for audit details.
+        details = {
+            k: {
+                "from": str(v["from"]) if v["from"] is not None else None,
+                "to": str(v["to"]) if v["to"] is not None else None,
+            }
+            for k, v in changed.items()
+        }
+        write_audit(
+            db,
+            organization_id=auth.organization_id,
+            actor_user_id=auth.user_id,
+            entity_type="deal",
+            entity_id=deal.id,
+            action="update",
+            summary=f"Deal updated ({', '.join(sorted(changed.keys()))})",
+            details=details,
+        )
 
     db.commit()
     db.refresh(deal)
@@ -166,6 +209,7 @@ def update_deal_stage(
     if deal is None:
         raise ApiError(status_code=404, code="not_found", message="Deal not found")
     assert_same_org(deal.organization_id, auth)
+    assert_owner_access(deal.owner_user_id, auth, message="Deal not found")
 
     stage = get_org_stage(db, body.stage_id, auth, pipeline_id=deal.pipeline_id)
 
@@ -191,19 +235,19 @@ def update_deal_stage(
         deal.won_reason = None
         deal.lost_reason = None
 
-    db.add(
-        AuditEvent(
-            organization_id=auth.organization_id,
-            actor_user_id=auth.user_id,
-            entity_type="deal",
-            entity_id=deal.id,
-            action="stage_change",
-            summary=f"Deal stage changed to {stage.name}",
-            details_json=(
-                f'{{"from_stage_id":"{previous_stage_id}",'
-                f'"to_stage_id":"{stage.id}","stage_name":"{stage.name}"}}'
-            ),
-        )
+    write_audit(
+        db,
+        organization_id=auth.organization_id,
+        actor_user_id=auth.user_id,
+        entity_type="deal",
+        entity_id=deal.id,
+        action="stage_change",
+        summary=f"Deal stage changed to {stage.name}",
+        details={
+            "from_stage_id": str(previous_stage_id),
+            "to_stage_id": str(stage.id),
+            "stage_name": stage.name,
+        },
     )
     db.commit()
     db.refresh(deal)
@@ -220,7 +264,18 @@ def archive_deal(
     if deal is None:
         raise ApiError(status_code=404, code="not_found", message="Deal not found")
     assert_same_org(deal.organization_id, auth)
+    assert_owner_access(deal.owner_user_id, auth, message="Deal not found")
     deal.archived = True
+    write_audit(
+        db,
+        organization_id=auth.organization_id,
+        actor_user_id=auth.user_id,
+        entity_type="deal",
+        entity_id=deal.id,
+        action="archive",
+        summary="Deal archived",
+        details={"archived": True},
+    )
     db.commit()
     db.refresh(deal)
     return DealOut.model_validate(deal)

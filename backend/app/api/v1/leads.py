@@ -13,7 +13,12 @@ from app.api.v1.org_helpers import (
     ensure_optional_user,
 )
 from app.core.db import get_db
-from app.core.deps import AuthContext, assert_same_org, get_current_user
+from app.core.deps import (
+    AuthContext,
+    assert_owner_access,
+    assert_same_org,
+    get_current_user,
+)
 from app.core.errors import ApiError
 from app.models import Lead, LeadSource, LeadStatus, UserRole
 from app.schemas.duplicates import CsvImportResult
@@ -23,11 +28,26 @@ from app.schemas.leads import (
     LeadOut,
     LeadUpdateRequest,
 )
-from app.services.csv_io import LEAD_EXPORT_FIELDS, parse_csv, rows_to_csv
+from app.services.audit import write_audit
+from app.services.csv_io import (
+    CSV_MAX_BYTES,
+    LEAD_EXPORT_FIELDS,
+    parse_csv,
+    rows_to_csv,
+)
 
 router = APIRouter()
 
 VALID_STATUSES = {s.value for s in LeadStatus}
+_AUDIT_LEAD_FIELDS = (
+    "title",
+    "status",
+    "owner_user_id",
+    "source_id",
+    "company_id",
+    "contact_id",
+    "notes",
+)
 
 
 @router.get("", response_model=LeadListResponse)
@@ -123,9 +143,30 @@ async def import_leads_csv(
     auth: AuthContext = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CsvImportResult:
-    raw = await file.read()
+    content_type = (file.content_type or "").lower()
+    if content_type and content_type not in {
+        "text/csv",
+        "application/csv",
+        "application/vnd.ms-excel",
+        "application/octet-stream",
+        "text/plain",
+    }:
+        raise ApiError(
+            status_code=400,
+            code="invalid_content_type",
+            message="CSV uploads must use a CSV content type",
+            details={"content_type": file.content_type},
+        )
+    raw = await file.read(CSV_MAX_BYTES + 1)
     if not raw:
         raise ApiError(status_code=400, code="empty_file", message="CSV file is empty")
+    if len(raw) > CSV_MAX_BYTES:
+        raise ApiError(
+            status_code=400,
+            code="file_too_large",
+            message=f"CSV file exceeds {CSV_MAX_BYTES} byte limit",
+            details={"max_bytes": CSV_MAX_BYTES},
+        )
     try:
         parsed = parse_csv(raw)
     except Exception as exc:  # noqa: BLE001
@@ -240,6 +281,7 @@ def update_lead(
     if lead is None:
         raise ApiError(status_code=404, code="not_found", message="Lead not found")
     assert_same_org(lead.organization_id, auth)
+    assert_owner_access(lead.owner_user_id, auth, message="Lead not found")
 
     data = body.model_dump(exclude_unset=True)
     if "status" in data and data["status"] is not None:
@@ -257,6 +299,16 @@ def update_lead(
         ensure_optional_contact(db, data["contact_id"], auth)
     if "owner_user_id" in data:
         ensure_optional_user(db, data["owner_user_id"], auth)
+        if (
+            auth.role == UserRole.SALES_REP.value
+            and data["owner_user_id"] is not None
+            and data["owner_user_id"] != auth.user_id
+        ):
+            raise ApiError(
+                status_code=403,
+                code="forbidden",
+                message="Sales Reps cannot reassign lead ownership",
+            )
     if "source_id" in data and data["source_id"] is not None:
         source = db.get(LeadSource, data["source_id"])
         if source is None or source.organization_id != auth.organization_id:
@@ -268,8 +320,32 @@ def update_lead(
     if "title" in data and data["title"] is not None:
         data["title"] = data["title"].strip()
 
+    changed = {
+        key: {"from": getattr(lead, key), "to": value}
+        for key, value in data.items()
+        if key in _AUDIT_LEAD_FIELDS and getattr(lead, key) != value
+    }
     for key, value in data.items():
         setattr(lead, key, value)
+
+    if changed:
+        details = {
+            k: {
+                "from": str(v["from"]) if v["from"] is not None else None,
+                "to": str(v["to"]) if v["to"] is not None else None,
+            }
+            for k, v in changed.items()
+        }
+        write_audit(
+            db,
+            organization_id=auth.organization_id,
+            actor_user_id=auth.user_id,
+            entity_type="lead",
+            entity_id=lead.id,
+            action="update",
+            summary=f"Lead updated ({', '.join(sorted(changed.keys()))})",
+            details=details,
+        )
 
     db.commit()
     db.refresh(lead)
@@ -286,7 +362,18 @@ def archive_lead(
     if lead is None:
         raise ApiError(status_code=404, code="not_found", message="Lead not found")
     assert_same_org(lead.organization_id, auth)
+    assert_owner_access(lead.owner_user_id, auth, message="Lead not found")
     lead.archived = True
+    write_audit(
+        db,
+        organization_id=auth.organization_id,
+        actor_user_id=auth.user_id,
+        entity_type="lead",
+        entity_id=lead.id,
+        action="archive",
+        summary="Lead archived",
+        details={"archived": True},
+    )
     db.commit()
     db.refresh(lead)
     return LeadOut.model_validate(lead)

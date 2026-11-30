@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.deps import AuthContext, assert_same_org
+from app.core.deps import AuthContext, assert_owner_access, assert_same_org
 from app.core.errors import ApiError
 from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, User
 
@@ -22,28 +22,50 @@ def get_org_company(
 
 
 def get_org_contact(
-    db: Session, contact_id: UUID, auth: AuthContext
+    db: Session,
+    contact_id: UUID,
+    auth: AuthContext,
+    *,
+    enforce_owner: bool = False,
 ) -> Contact:
     contact = db.get(Contact, contact_id)
     if contact is None:
         raise ApiError(status_code=404, code="not_found", message="Contact not found")
     assert_same_org(contact.organization_id, auth)
+    if enforce_owner:
+        assert_owner_access(contact.owner_user_id, auth, message="Contact not found")
     return contact
 
 
-def get_org_lead(db: Session, lead_id: UUID, auth: AuthContext) -> Lead:
+def get_org_lead(
+    db: Session,
+    lead_id: UUID,
+    auth: AuthContext,
+    *,
+    enforce_owner: bool = True,
+) -> Lead:
     lead = db.get(Lead, lead_id)
     if lead is None:
         raise ApiError(status_code=404, code="not_found", message="Lead not found")
     assert_same_org(lead.organization_id, auth)
+    if enforce_owner:
+        assert_owner_access(lead.owner_user_id, auth, message="Lead not found")
     return lead
 
 
-def get_org_deal(db: Session, deal_id: UUID, auth: AuthContext) -> Deal:
+def get_org_deal(
+    db: Session,
+    deal_id: UUID,
+    auth: AuthContext,
+    *,
+    enforce_owner: bool = True,
+) -> Deal:
     deal = db.get(Deal, deal_id)
     if deal is None:
         raise ApiError(status_code=404, code="not_found", message="Deal not found")
     assert_same_org(deal.organization_id, auth)
+    if enforce_owner:
+        assert_owner_access(deal.owner_user_id, auth, message="Deal not found")
     return deal
 
 
